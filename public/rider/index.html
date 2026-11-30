@@ -155,6 +155,12 @@ svg{display:block;max-width:100%}
 .statusbar .bars i:nth-child(1){height:3px}.statusbar .bars i:nth-child(2){height:5px}.statusbar .bars i:nth-child(3){height:7px}
 .statusbar .battery{width:15px;height:8px;border:1px solid currentColor;border-radius:2px;position:relative}
 .statusbar .battery::after{content:"";position:absolute;inset:1px;right:4px;background:currentColor;border-radius:0}
+
+/* 真机自带时间/电量：窄屏就不重复画了（桌面样机保留） */
+@media (max-width:520px){
+  .statusbar{display:none !important}
+  .phone-body{padding-top:4px}
+}
 .phone-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;position:relative;overscroll-behavior:contain}
 .phone-body::-webkit-scrollbar{display:none}
 /* 左右滑动切页时禁止触发浏览器"侧滑返回"手势 */
@@ -703,7 +709,7 @@ html,body{overscroll-behavior:contain}
     status:'normal', loginStation:'center', loginError:'', loginPhone:'13800000000', loginCode:'',
     selectedEvent:'ev1', appealReason:'事件误判', appealNote:'', appealSuccess:false, appealError:'',
     expandedEvent:null, toast:'', helmetCheckedFor:null,
-    collectRunning:false, permGeo:'idle', permMotion:'idle', liveSpeed:null, liveAcc:null, liveAccPeak:0,
+    collectRunning:false, collectPaused:false, permGeo:'idle', permMotion:'idle', liveSpeed:null, liveAcc:null, liveAccPeak:0,
     liveAccuracy:null, collectStartedAt:null, candidates:[], collectError:'', camOn:false, camError:''
   };
 
@@ -975,6 +981,7 @@ html,body{overscroll-behavior:contain}
   }
 
   function pushCandidate(type, extra){
+    if(state.collectPaused) return;
     state.candidates.push({ type:type, ts:demoStamp(),
       lat:state.liveLat == null ? null : state.liveLat,
       lon:state.liveLon == null ? null : state.liveLon,
@@ -994,7 +1001,7 @@ html,body{overscroll-behavior:contain}
       COLLECT.speedBuf.push({ t:Date.now(), kmh:state.liveSpeed });
       if(COLLECT.speedBuf.length > 12) COLLECT.speedBuf.shift();
       const win = COLLECT.speedBuf.slice(-5);
-      if(win.length === 5){
+      if(win.length === 5 && !state.collectPaused){
         const span = (win[4].t - win[0].t) / 1000;
         const allFast = win.every(x => x.kmh > 25);
         if(allFast && span >= 3 && Date.now() - COLLECT.lastSpeedingAt > 10000){
@@ -1005,7 +1012,7 @@ html,body{overscroll-behavior:contain}
         }
       }
     }
-    if(state.collectRunning) renderPhone();
+    if(state.collectRunning && !state.collectPaused) paintCollectStats();
   }
 
   function onGeoError(err){
@@ -1033,7 +1040,7 @@ html,body{overscroll-behavior:contain}
 
     const tail = COLLECT.accBuf.filter(x => now - x.t <= 400);
     const sustained = tail.length >= 2 && tail.every(x => x.v > 3.3);
-    if(sustained && Math.abs(now - COLLECT.lastBrakeAt) > 6000){
+    if(sustained && !state.collectPaused && Math.abs(now - COLLECT.lastBrakeAt) > 6000){
       COLLECT.lastBrakeAt = now;
       const sp = COLLECT.speedBuf.filter(x => now - x.t <= 2000);
       const peakKmh = sp.length ? Math.max.apply(null, sp.map(x => x.kmh || 0)) : 0;
@@ -1042,7 +1049,7 @@ html,body{overscroll-behavior:contain}
       pushCandidate('harsh_brake', { accel_peak:Math.round(linear*100)/100, gps_drop_kmh:Math.round(drop*10)/10, smooth_imu:false, screen_active:false });
       showToast(drop >= 5 ? '记录一次急刹候选（降速 ' + Math.round(drop) + ' km/h）' : '加速度尖峰：降速不足 5 km/h，复核会判颠簸');
     }
-    if(state.collectRunning) renderPhone();
+    if(state.collectRunning && !state.collectPaused) paintCollectStats();
   }
 
   function collectStart(){
@@ -1084,6 +1091,7 @@ html,body{overscroll-behavior:contain}
 
   function collectStop(){
     state.collectRunning = false;
+    state.collectPaused = false;
     collectReset();
     renderPhone();
     showToast(state.candidates.length ? ('已停止，' + state.candidates.length + ' 条候选等上传') : '已停止：这一段没有触发候选事件');
@@ -1116,6 +1124,46 @@ html,body{overscroll-behavior:contain}
     }
   }
 
+  /* 只更新数字，不重建 DOM —— 否则每秒一次 innerHTML 会闪 */
+  function paintCollectStats(){
+    const set = function(id, text){ const el = document.getElementById(id); if(el && el.textContent !== text) el.textContent = text; };
+    set('liveSpeed', state.liveSpeed == null ? '—' : String(Math.round(state.liveSpeed)));
+    set('liveGeo', '当前速度' + (state.liveAccuracy != null ? (' · ±' + Math.round(state.liveAccuracy) + ' m') : ''));
+    set('liveAcc', state.liveAcc == null ? '—' : state.liveAcc.toFixed(2));
+    set('liveAccPeak', '加速度 · 峰值 ' + state.liveAccPeak.toFixed(2));
+    if(state.collectStartedAt) set('liveDur', String(Math.max(0, Math.round((Date.now() - state.collectStartedAt)/1000))));
+    set('liveCount', String(state.candidates.length));
+    set('evCount', state.candidates.length + ' / 30');
+    const up = document.querySelector('[data-action="collect-upload"]');
+    if(up) up.disabled = state.candidates.length === 0;
+    set('liveState', state.collectPaused ? '已暂停' : '候选事件');
+    const list = document.getElementById('evList');
+    if(list) list.innerHTML = candidateListHtml();
+  }
+
+  function candidateListHtml(){
+    const cands = state.candidates.slice().reverse().map(function(c){
+      return '<li><b>' + esc(COLLECT_LABEL[c.type] || c.type) +
+        '<br><span style="font-family:inherit;color:var(--ink-muted);font-size:11px">' + esc(
+          c.type === 'harsh_brake' ? ('降速 ' + (c.raw.gps_drop_kmh || 0) + ' km/h · 峰值 ' + (c.raw.accel_peak || 0) + ' m/s²')
+          : c.type === 'speeding' ? ('窗口均速 ' + (c.raw.avg_speed || 0) + ' km/h')
+          : '已记录') + '</span></b><span>' + esc(fmtTime(c.ts)) + '</span></li>';
+    }).join('');
+    return cands ? '<ul>' + cands + '</ul>' : '<p class="empty-inline">还没有候选事件。骑一段，超速或急刹会自动出现。</p>';
+  }
+
+  function collectPause(){
+    state.collectPaused = true;
+    renderPhone();
+    showToast('已暂停：传感器还在，但不记录新事件');
+  }
+
+  function collectResume(){
+    state.collectPaused = false;
+    renderPhone();
+    showToast('继续采集');
+  }
+
   function renderCollect(){
     const r = rider(state.currentRider);
     const geoChip = state.permGeo === 'on' ? '<span class="chip-state on">已授权</span>'
@@ -1139,20 +1187,23 @@ html,body{overscroll-behavior:contain}
       '<div class="perm"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M4 12h16"/><circle cx="12" cy="12" r="3"/></svg></span>' +
         '<div class="txt"><b>运动传感器（加速度）</b><span>抓急刹与颠簸，iOS 会弹一次窗</span></div>' + mocChip + '</div>' +
       '<div class="live-grid">' +
-        '<div class="live"><b>' + (state.liveSpeed == null ? '—' : Math.round(state.liveSpeed)) + '<small>km/h</small></b><span>当前速度' + (state.liveAccuracy != null ? (' · ±' + Math.round(state.liveAccuracy) + ' m') : '') + '</span></div>' +
-        '<div class="live"><b>' + (state.liveAcc == null ? '—' : state.liveAcc.toFixed(2)) + '<small>m/s²</small></b><span>加速度 · 峰值 ' + state.liveAccPeak.toFixed(2) + '</span></div>' +
-        '<div class="live"><b>' + dur + '<small>s</small></b><span>本段时长</span></div>' +
-        '<div class="live"><b>' + state.candidates.length + '<small>条</small></b><span>候选事件</span></div>' +
+        '<div class="live"><b id="liveSpeed">' + (state.liveSpeed == null ? '—' : Math.round(state.liveSpeed)) + '<small>km/h</small></b><span id="liveGeo">当前速度' + (state.liveAccuracy != null ? (' · ±' + Math.round(state.liveAccuracy) + ' m') : '') + '</span></div>' +
+        '<div class="live"><b id="liveAcc">' + (state.liveAcc == null ? '—' : state.liveAcc.toFixed(2)) + '<small>m/s²</small></b><span id="liveAccPeak">加速度 · 峰值 ' + state.liveAccPeak.toFixed(2) + '</span></div>' +
+        '<div class="live"><b id="liveDur">' + dur + '<small>s</small></b><span>本段时长</span></div>' +
+        '<div class="live"><b id="liveCount">' + state.candidates.length + '<small>条</small></b><span id="liveState">' + (state.collectPaused ? '已暂停' : '候选事件') + '</span></div>' +
       '</div>' +
       (state.collectError ? '<p class="form-error" role="alert" style="margin-top:12px">' + esc(state.collectError) + '</p>' : '') +
       '<div class="collect-actions">' +
-        (state.collectRunning
-          ? '<button class="btn btn-secondary" type="button" data-action="collect-stop">停止采集</button>'
-          : '<button class="btn btn-primary" type="button" data-action="collect-start">开始采集</button>') +
+        (!state.collectRunning
+          ? '<button class="btn btn-primary" type="button" data-action="collect-start">开始采集</button>'
+          : state.collectPaused
+            ? '<button class="btn btn-primary" type="button" data-action="collect-resume">继续采集</button>'
+            : '<button class="btn btn-secondary" type="button" data-action="collect-pause">暂停记录</button>') +
+        (state.collectRunning ? '<button class="btn btn-secondary" type="button" data-action="collect-stop">结束</button>' : '') +
         '<button class="btn btn-secondary" type="button" data-action="collect-upload"' + (state.candidates.length ? '' : ' disabled') + '>上传并复核</button>' +
       '</div>' +
-      '<div class="ev-log"><h4><span>候选事件</span><span>' + state.candidates.length + ' / 30</span></h4>' +
-        (cands ? '<ul>' + cands + '</ul>' : '<p class="empty-inline">还没有候选事件。骑一段，超速或急刹会自动出现。</p>') +
+      '<div class="ev-log"><h4><span>候选事件</span><span id="evCount">' + state.candidates.length + ' / 30</span></h4>' +
+        '<div id="evList">' + candidateListHtml() + '</div>'
       '</div>' +
       '<div class="disclaimer" style="margin-top:16px"><b>电脑上看不到加速度是正常的</b><br>笔记本没有运动传感器，只能拿到定位。真机在 HTTPS 下才有数据；这也是为什么演示要在手机上打开。</div>' +
     '</section>';
@@ -1174,7 +1225,13 @@ html,body{overscroll-behavior:contain}
       renderPhone(); return;
     }
     try{
-      const stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'user' }, audio:false });
+      let stream = null;
+      try{
+        stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'user' }, audio:false });
+      }catch(e1){
+        // 有些机型不认 facingMode，退成任意摄像头
+        stream = await navigator.mediaDevices.getUserMedia({ video:true, audio:false });
+      }
       HCAM.stream = stream; state.camOn = true; state.camError = '';
       renderPhone();
       const v = document.getElementById('camVideo');
@@ -1198,8 +1255,10 @@ html,body{overscroll-behavior:contain}
       }, 3000);
     }catch(err){
       state.camError = (err && err.name === 'NotAllowedError')
-        ? '摄像头权限被拒绝：点地址栏左侧的权限图标允许后重试。'
-        : ('打不开摄像头：' + ((err && err.message) || '未知错误'));
+        ? '摄像头被拒绝。iPhone：设置 → Safari 浏览器 → 相机 → 允许，然后刷新页面重试。'
+        : (err && err.name === 'NotFoundError')
+          ? '没找到摄像头（模拟器或没有前置镜头的设备）。'
+          : ('打不开摄像头：' + (err && err.name ? err.name + ' · ' : '') + ((err && err.message) || '未知错误'));
       renderPhone();
     }
   }
@@ -1246,6 +1305,15 @@ html,body{overscroll-behavior:contain}
   }
 
   function renderPhone(){
+    try{ renderPhoneInner(); }
+    catch(err){
+      const body = $('#phoneBody');
+      if(body) body.innerHTML = '<section class="screen"><h2 style="font-size:16px;margin:16px 0 8px">这一屏渲染出错了</h2><p style="font-size:12.5px;line-height:1.7;color:var(--ink-muted)">' + esc(String(err && err.message || err)) + '</p><button class="btn btn-secondary" type="button" data-nav="home">回首页</button></section>';
+      if(window.console) console.error(err);
+    }
+  }
+
+  function renderPhoneInner(){
     syncEngine();
     const body = $('#phoneBody');
     if(!body) return;
@@ -1454,6 +1522,8 @@ html,body{overscroll-behavior:contain}
         }
         if(action === 'retry'){ state.status = 'normal'; renderPhone(); return; }
         if(action === 'collect-start'){ collectStart(); return; }
+        if(action === 'collect-pause'){ collectPause(); return; }
+        if(action === 'collect-resume'){ collectResume(); return; }
         if(action === 'collect-stop'){ collectStop(); return; }
         if(action === 'collect-upload'){ collectUpload(); return; }
         if(action === 'helmet-cam'){ helmetCamera(); return; }
