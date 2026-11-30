@@ -155,8 +155,11 @@ svg{display:block;max-width:100%}
 .statusbar .bars i:nth-child(1){height:3px}.statusbar .bars i:nth-child(2){height:5px}.statusbar .bars i:nth-child(3){height:7px}
 .statusbar .battery{width:15px;height:8px;border:1px solid currentColor;border-radius:2px;position:relative}
 .statusbar .battery::after{content:"";position:absolute;inset:1px;right:4px;background:currentColor;border-radius:0}
-.phone-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;position:relative}
+.phone-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;position:relative;overscroll-behavior:contain}
 .phone-body::-webkit-scrollbar{display:none}
+/* 左右滑动切页时禁止触发浏览器"侧滑返回"手势 */
+html,body{overscroll-behavior:contain}
+.phone-screen,.phone-body,.stage{overscroll-behavior:contain;touch-action:pan-y}
 .phone-body{padding-bottom:86px}
 .phone-body.no-tabs{padding-bottom:22px}
 .phone-body.sliding .screen{animation:slideIn .26s var(--ease) both}
