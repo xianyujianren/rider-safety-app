@@ -13,6 +13,7 @@ import {
   localHelmetStatus,
   localHistory,
   localInterventions,
+  localLogin,
   localMyAppeals,
   localOverview,
   localRecordIntervention,
@@ -327,6 +328,15 @@ const api = {
   async hydrate(): Promise<BridgeData> {
     api.data = await collect();
     return api.data;
+  },
+  async login(payload: { phone: string; code: string; station?: string }) {
+    // 母版传的是 center/high，引擎要的是站点全名
+    const stationId = payload.station
+      ? (Object.keys(STATION_KEY) as string[]).find((k) => STATION_KEY[k] === payload.station)
+      : undefined;
+    const res = await localLogin(payload.phone, payload.code, stationId);
+    await api.hydrate();
+    return res;
   },
   async submitAppeal(payload: { rider_id: string; event_id: string; reason: string; note?: string }) {
     const res = await localSubmitAppeal(payload);

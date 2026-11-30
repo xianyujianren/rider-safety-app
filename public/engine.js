@@ -310,6 +310,7 @@ var __SafeRide = (() => {
   };
 
   // lib/engine/local.ts
+  var DEMO_SMS_CODE = "1234";
   var HISTORY_DAYS = 14;
   var storedDetail = (db, riderId, day) => {
     const row = (db.daily_scores ?? []).find((r) => r.rider_id === riderId && r.score_date === day);
@@ -355,6 +356,21 @@ var __SafeRide = (() => {
     const dt = new Date(Date.UTC(y, m - 1, d));
     dt.setUTCDate(dt.getUTCDate() + delta);
     return dt.toISOString().slice(0, 10);
+  };
+  var localLogin = async (phone, code, stationId) => {
+    if (code !== DEMO_SMS_CODE) throw new ApiError("\u9A8C\u8BC1\u7801\u4E0D\u6B63\u786E\uFF08\u6F14\u793A\u56FA\u5B9A 1234\uFF09", 401);
+    const db = loadDB();
+    const rider = db.riders.find((r) => r.phone === phone);
+    if (!rider) throw new ApiError("\u8BE5\u624B\u673A\u53F7\u672A\u767B\u8BB0\uFF0C\u8BF7\u8054\u7CFB\u7AD9\u957F", 401);
+    if (stationId && rider.station_id !== stationId) {
+      throw new ApiError(`\u8BE5\u9A91\u624B\u5C5E\u4E8E\u300C${rider.station_id}\u300D\uFF0C\u4E0E\u6240\u9009\u7AD9\u70B9\u4E0D\u7B26`, 403);
+    }
+    return {
+      rider_id: rider.rider_id,
+      name: rider.name,
+      station_id: rider.station_id,
+      token: `local-${rider.rider_id}`
+    };
   };
   var localScore = async (riderId, day = DEMO_TODAY) => {
     const db = loadDB();
@@ -883,6 +899,12 @@ var __SafeRide = (() => {
     async hydrate() {
       api.data = await collect();
       return api.data;
+    },
+    async login(payload) {
+      const stationId = payload.station ? Object.keys(STATION_KEY).find((k) => STATION_KEY[k] === payload.station) : void 0;
+      const res = await localLogin(payload.phone, payload.code, stationId);
+      await api.hydrate();
+      return res;
     },
     async submitAppeal(payload) {
       const res = await localSubmitAppeal(payload);

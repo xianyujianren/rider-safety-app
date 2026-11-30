@@ -776,7 +776,7 @@ svg{display:block;max-width:100%}
         '<div class="field"><label for="station">站点</label><select id="station" name="station"><option value="center"' + (state.loginStation === 'center' ? ' selected' : '') + '>XX站·中心城</option><option value="high"' + (state.loginStation === 'high' ? ' selected' : '') + '>XX站·高新</option></select></div>' +
         (state.loginError ? '<div class="form-error" id="loginError" role="alert">' + esc(state.loginError) + '</div>' : '') +
         '<button class="btn btn-primary" type="submit" data-od-id="rider-login-submit">进入</button>' +
-        '<p class="form-hint" id="loginHint"><b>演示账号：</b>验证码固定 1234。中心城是王*（50 高风险），高新是陈*（93 优秀）。</p>' +
+        '<p class="form-hint" id="loginHint"><b>演示账号（验证码固定 1234）：</b><br>中心城 · 13800000000 王*（50 高风险）／…01 赵*（66）／…02 刘*（88）／…07 胡*（62）／…09 邓*（83 样本不足）<br>高新 · 13800000003 陈*（93）／…04 孙*（83）／…05 徐*（77）／…06 马*（74）／…08 郭*（90）</p>' +
       '</form>' +
       '<p class="login-note"><b>为什么先看结论？</b><br>首页只放今天最需要知道的一件事；扣分依据、原始事件和申诉进度都在后面。</p>' +
     '</section>';
@@ -1034,14 +1034,24 @@ svg{display:block;max-width:100%}
     state.loginCode = ($('#code') && $('#code').value.trim()) || '';
     state.loginStation = ($('#station') && $('#station').value) || 'center';
     if(!state.loginPhone){ state.loginError = '先填手机号。'; renderPhone(); return; }
-    if(state.loginCode !== '1234'){ state.loginError = '验证码不对，演示用 1234'; renderPhone(); return; }
     state.loginError = '';
-    state.currentRider = state.loginStation === 'center' ? 'r_wang' : 'r_chen';
-    state.screen = 'home';
-    state.toast = '';
-    save();
-    renderPhone();
-    showToast('已进入 ' + rider(state.currentRider).name + ' · ' + STATIONS[rider(state.currentRider).station]);
+    // 手机号 → 引擎里真查一遍（验证码、站点不符都由引擎报错）
+    if(!ENGINE){ state.loginError = '引擎没加载，刷新一次试试。'; renderPhone(); return; }
+    Promise.resolve(ENGINE.login({ phone: state.loginPhone, code: state.loginCode, station: state.loginStation }))
+      .then(function(res){
+        state.currentRider = res.rider_id;
+        state.station = rider(res.rider_id).station;
+        state.loginStation = state.station;
+        state.screen = 'home';
+        state.toast = '';
+        save();
+        renderPhone();
+        showToast('已进入 ' + rider(res.rider_id).name + ' · ' + STATIONS[rider(res.rider_id).station]);
+      })
+      .catch(function(err){
+        state.loginError = (err && err.message) || '登录失败，请重试';
+        renderPhone();
+      });
   }
 
   function submitAppeal(){
