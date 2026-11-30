@@ -34,8 +34,23 @@ var __SafeRide = (() => {
   };
 
   // lib/engine/scoring.ts
+  var SPEED_LIMIT_KMH = 25;
+  var MAX_ACCURACY_M = 30;
+  var MAX_PLAUSIBLE_KMH = 120;
+  var ROAD_MATCH_MAX_ACCURACY = 20;
+  var ROAD_MATCH_MAX_DIST_M = 20;
   var SIDEWALK_DAILY_CAP = 2;
   var BEHAVIOR_DAILY_CAP = 20;
+  var DEDUCTION_TABLE = {
+    harsh_brake: 2,
+    speeding: 3,
+    phone_use: 2,
+    motor_lane: 1,
+    sidewalk: 1,
+    reverse: 0,
+    red_light_hint: 0,
+    accident: 0
+  };
   var EVENT_LABEL = {
     harsh_brake: "\u6025\u5239",
     speeding: "\u8D85\u901F",
@@ -62,6 +77,248 @@ var __SafeRide = (() => {
     return m ? Number(m[1]) : 0;
   };
   var tsMs = (ts) => new Date(String(ts).replace(" ", "T")).getTime();
+  var haversineM = (lat1, lon1, lat2, lon2) => {
+    const R = 6371e3;
+    const toRad = Math.PI / 180;
+    const p1 = lat1 * toRad;
+    const p2 = lat2 * toRad;
+    const dp = p2 - p1;
+    const dl = (lon2 - lon1) * toRad;
+    const a = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+  };
+  var matchRoad = (lat, lon, accuracy, ways) => {
+    if (lat == null || lon == null) return null;
+    if (accuracy > ROAD_MATCH_MAX_ACCURACY) return null;
+    if (!ways.length) return null;
+    let best = null;
+    let bestDist = Infinity;
+    for (const w of ways) {
+      let coords;
+      try {
+        coords = JSON.parse(w.geometry)?.coordinates ?? [];
+      } catch {
+        continue;
+      }
+      for (let i = 0; i < coords.length - 1; i += 1) {
+        const [x1, y1] = coords[i];
+        const [x2, y2] = coords[i + 1];
+        const d = Math.min(haversineM(lat, lon, y1, x1), haversineM(lat, lon, y2, x2));
+        if (d < bestDist) {
+          best = w;
+          bestDist = d;
+        }
+      }
+    }
+    if (!best || bestDist > ROAD_MATCH_MAX_DIST_M) return null;
+    return { ...best, _distance_m: Math.round(bestDist * 10) / 10 };
+  };
+  var parseRaw = (raw) => {
+    if (raw && typeof raw === "object") return raw;
+    if (typeof raw === "string" && raw.trim()) {
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return {};
+      }
+    }
+    return {};
+  };
+  var reviewRoad = (ev, raw, ways) => {
+    const acc = num(ev.accuracy, 999);
+    const spd = num(ev.speed_kmh, 0);
+    const way = matchRoad(
+      num(ev.lat, 0) || null,
+      num(ev.lon, 0) || null,
+      acc,
+      ways
+    );
+    if (way == null) {
+      return {
+        confidence: "low",
+        deduction: 0,
+        status: "low_confidence",
+        review_note: "\u65E0\u8DEF\u7F51\u5339\u914D\u6216\u65E0 OSM \u7F13\u5B58\uFF0C\u4EC5\u63D0\u793A\u4E0D\u6263\u5206"
+      };
+    }
+    if (ev.type === "motor_lane") {
+      const hasBikeLane = way.cycleway === "lane" || way.cycleway === "track" || way.bicycle === "designated";
+      if (!hasBikeLane) {
+        return {
+          confidence: "suppressed",
+          deduction: 0,
+          status: "suppressed",
+          review_note: `${way.highway} \u65E0\u975E\u673A\u52A8\u8F66\u9053\u6807\u6CE8\uFF0C\u501F\u9053\u8C41\u514D`
+        };
+      }
+      if (acc < 15 && spd > 10) {
+        return {
+          confidence: "high",
+          deduction: DEDUCTION_TABLE.motor_lane,
+          status: "confirmed",
+          review_note: `${way.highway} \u6709\u975E\u673A\u52A8\u8F66\u9053\uFF0Caccuracy=${acc.toFixed(0)}m`
+        };
+      }
+      return {
+        confidence: "low",
+        deduction: 0,
+        status: "low_confidence",
+        review_note: `\u6709\u975E\u673A\u52A8\u8F66\u9053\u4F46\u7CBE\u5EA6/\u901F\u5EA6\u4E0D\u8DB3\uFF08acc=${acc.toFixed(0)}m spd=${spd.toFixed(0)}\uFF09`
+      };
+    }
+    if (way.highway !== "footway" && way.highway !== "pedestrian") {
+      return {
+        confidence: "suppressed",
+        deduction: 0,
+        status: "suppressed",
+        review_note: `${way.highway} \u975E\u4EBA\u884C\u9053\uFF0C\u4E0D\u6210\u7ACB`
+      };
+    }
+    if (spd < 6) {
+      return {
+        confidence: "suppressed",
+        deduction: 0,
+        status: "suppressed",
+        review_note: `\u901F\u5EA6 ${spd.toFixed(1)}km/h\uFF0C\u5224\u4E3A\u63A8\u884C/\u6B65\u884C`
+      };
+    }
+    if (raw.smooth_imu) {
+      return {
+        confidence: "low",
+        deduction: 0,
+        status: "low_confidence",
+        review_note: "IMU \u632F\u52A8\u7279\u5F81\u63A5\u8FD1\u63A8\u884C\uFF0C\u964D\u7EA7\u53EA\u8BB0\u5F55"
+      };
+    }
+    if (spd > 8) {
+      return {
+        confidence: "medium",
+        deduction: DEDUCTION_TABLE.sidewalk,
+        status: "confirmed",
+        review_note: `\u4EBA\u884C\u9053\u9A91\u884C ${spd.toFixed(1)}km/h\uFF0C\u6263 1 \u5206\uFF08\u5355\u65E5\u4E0A\u9650 2 \u5206\uFF09`
+      };
+    }
+    return {
+      confidence: "low",
+      deduction: 0,
+      status: "low_confidence",
+      review_note: `\u901F\u5EA6 ${spd.toFixed(1)}km/h \u5904\u4E8E 6\u20138 \u8FC7\u6E21\u533A\uFF0C\u4EC5\u63D0\u793A`
+    };
+  };
+  var reviewEvent = (ev, ways = []) => {
+    const acc = num(ev.accuracy, 999);
+    const spd = num(ev.speed_kmh, 0);
+    const raw = parseRaw(ev.raw_json);
+    if (acc > MAX_ACCURACY_M || spd > MAX_PLAUSIBLE_KMH) {
+      return {
+        confidence: "suppressed",
+        deduction: 0,
+        status: "suppressed",
+        review_note: `\u7C97\u5DEE\u6E05\u6D17\uFF1Aaccuracy=${acc.toFixed(0)}m speed=${spd.toFixed(0)}km/h`
+      };
+    }
+    switch (ev.type) {
+      case "harsh_brake": {
+        const gpsDrop = num(raw.gps_drop_kmh, 0);
+        if (gpsDrop >= 5) {
+          return {
+            confidence: acc <= 20 ? "medium" : "low",
+            deduction: DEDUCTION_TABLE.harsh_brake,
+            status: "confirmed",
+            review_note: `GPS 2 \u79D2\u5185\u964D\u901F ${gpsDrop.toFixed(1)}km/h\uFF0C\u786E\u8BA4\u6025\u5239`
+          };
+        }
+        return {
+          confidence: "suppressed",
+          deduction: 0,
+          status: "suppressed",
+          review_note: "\u4EC5\u6709\u52A0\u901F\u5EA6\u5C16\u5CF0\u3001GPS \u65E0\u5BF9\u5E94\u964D\u901F\uFF0C\u5224\u4E3A\u98A0\u7C38"
+        };
+      }
+      case "speeding": {
+        const avg = num(raw.avg_speed, spd);
+        if (avg <= SPEED_LIMIT_KMH) {
+          return {
+            confidence: "suppressed",
+            deduction: 0,
+            status: "suppressed",
+            review_note: `\u5E73\u5747 ${avg.toFixed(1)}km/h \u672A\u8D85 25km/h`
+          };
+        }
+        if (avg <= 28) {
+          return {
+            confidence: "low",
+            deduction: 0,
+            status: "low_confidence",
+            review_note: `\u5E73\u5747 ${avg.toFixed(1)}km/h \u5904\u4E8E 25\u201328 \u5BB9\u5DEE\u533A\uFF0C\u4EC5\u63D0\u793A`
+          };
+        }
+        if (avg <= 35) {
+          return {
+            confidence: "medium",
+            deduction: 2,
+            status: "confirmed",
+            review_note: `\u5E73\u5747 ${avg.toFixed(1)}km/h\uFF0C28\u201335 \u6863\u6263 2 \u5206`
+          };
+        }
+        return {
+          confidence: "high",
+          deduction: 3,
+          status: "confirmed",
+          review_note: `\u5E73\u5747 ${avg.toFixed(1)}km/h\uFF0C\u8D85\u8FC7 35km/h \u5B89\u5168\u8FB9\u9645\u8FC7\u8584`
+        };
+      }
+      case "phone_use": {
+        if (spd > 10 && raw.screen_active) {
+          return {
+            confidence: "medium",
+            deduction: DEDUCTION_TABLE.phone_use,
+            status: "confirmed",
+            review_note: `\u901F\u5EA6 ${spd.toFixed(0)}km/h \u4E14\u6709\u5C4F\u5E55\u4EA4\u4E92`
+          };
+        }
+        if (spd > 10) {
+          return {
+            confidence: "low",
+            deduction: 0,
+            status: "low_confidence",
+            review_note: "\u901F\u5EA6\u7B26\u5408\u4F46\u65E0\u5C4F\u5E55\u4EA4\u4E92\u8BC1\u636E\uFF0C\u4EC5\u63D0\u793A"
+          };
+        }
+        return {
+          confidence: "suppressed",
+          deduction: 0,
+          status: "suppressed",
+          review_note: `\u901F\u5EA6 ${spd.toFixed(0)}km/h\uFF0C\u505C\u8F66/\u4F4E\u901F\u4E0D\u8BA1\u5165`
+        };
+      }
+      case "motor_lane":
+      case "sidewalk":
+        return reviewRoad(ev, raw, ways);
+      case "reverse":
+      case "red_light_hint":
+        return {
+          confidence: "low",
+          deduction: 0,
+          status: "low_confidence",
+          review_note: "\u65E0\u8DEF\u7F51\u65B9\u5411/\u4FE1\u53F7\u706F\u76F8\u4F4D\u6570\u636E\uFF0C\u4EC5\u63D0\u793A\u4E0D\u6263\u5206"
+        };
+      case "accident":
+        return {
+          confidence: "high",
+          deduction: 0,
+          status: "confirmed",
+          review_note: "\u4E8B\u6545\u8BB0\u5F55\uFF0C\u53EA\u5F71\u54CD\u98CE\u9669\u8D8B\u52BF\uFF0C\u4E0D\u6263\u884C\u4E3A\u5206"
+        };
+      default:
+        return {
+          confidence: "low",
+          deduction: 0,
+          status: "low_confidence",
+          review_note: `\u672A\u77E5\u4E8B\u4EF6\u7C7B\u578B ${ev.type}\uFF0C\u4EC5\u8BB0\u5F55`
+        };
+    }
+  };
   var countedStatus = /* @__PURE__ */ new Set(["confirmed", "appealed"]);
   var confirmedDeductEvents = (events, riderId, day) => events.filter(
     (e) => e.rider_id === riderId && dayOf(e.ts) === day && countedStatus.has(String(e.status)) && num(e.deduction) > 0
@@ -418,6 +675,50 @@ var __SafeRide = (() => {
     const target = day ?? DEMO_TODAY;
     const events = db.events.filter((e) => e.rider_id === riderId && dayOf(e.ts) === target).sort((a, b) => String(b.ts).localeCompare(String(a.ts))).map(toRiderEvent);
     return { rider_id: riderId, date: target, events };
+  };
+  var localIngestEvents = async (payload) => {
+    const db = loadDB();
+    if (!db.riders.some((r) => r.rider_id === payload.rider_id)) throw new ApiError("\u9A91\u624B\u4E0D\u5B58\u5728", 404);
+    const accepted = [];
+    const skipped = [];
+    const days = /* @__PURE__ */ new Set();
+    payload.events.forEach((cand, i) => {
+      if (!EVENT_LABEL[cand.type]) {
+        skipped.push({ type: cand.type, reason: "\u672A\u77E5\u4E8B\u4EF6\u7C7B\u578B" });
+        return;
+      }
+      const ev = {
+        event_id: nextId(`ev_live_${Date.now().toString(36)}_${i}`, db.events, "event_id"),
+        rider_id: payload.rider_id,
+        type: cand.type,
+        ts: cand.ts,
+        lat: cand.lat ?? null,
+        lon: cand.lon ?? null,
+        speed_kmh: cand.speed_kmh ?? null,
+        heading: cand.heading ?? null,
+        accuracy: cand.accuracy ?? null,
+        raw_json: cand.raw ? JSON.stringify(cand.raw) : null
+      };
+      const review = reviewEvent(ev, db.osm_ways ?? []);
+      ev.confidence = review.confidence;
+      ev.deduction = review.deduction;
+      ev.original_deduction = review.deduction;
+      ev.status = review.status;
+      ev.review_note = review.review_note;
+      ev.created_at = nowIso();
+      db.events.push(ev);
+      accepted.push(ev.event_id);
+      days.add(dayOf(ev.ts));
+    });
+    days.forEach((day) => {
+      saveDetail(db, payload.rider_id, recomputeScore(payload.rider_id, day, {
+        events: db.events,
+        trips: db.trips,
+        helmets: db.helmet_checks
+      }));
+    });
+    saveDB(db);
+    return { ok: true, accepted: accepted.length, skipped };
   };
   var localSubmitAppeal = async (payload) => {
     const db = loadDB();
@@ -903,6 +1204,12 @@ var __SafeRide = (() => {
     async login(payload) {
       const stationId = payload.station ? Object.keys(STATION_KEY).find((k) => STATION_KEY[k] === payload.station) : void 0;
       const res = await localLogin(payload.phone, payload.code, stationId);
+      await api.hydrate();
+      return res;
+    },
+    /** 手机端真实采集上报：候选事件进引擎复核、入库、重算当天分数 */
+    async ingestEvents(payload) {
+      const res = await localIngestEvents(payload);
       await api.hydrate();
       return res;
     },

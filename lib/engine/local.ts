@@ -19,7 +19,7 @@ import type {
   StationOverview,
   StationRiderDetail,
 } from "../api";
-import { EVENT_LABEL, dayOf, grade, recomputeScore, type Dimension } from "./scoring";
+import { EVENT_LABEL, dayOf, grade, recomputeScore, reviewEvent, type Dimension, type RawEvent } from "./scoring";
 import { DEMO_TODAY, loadDB, nextId, nowIso, saveDB, type DB } from "./store";
 
 const DEMO_SMS_CODE = "1234";
@@ -152,6 +152,69 @@ export const localEvents = async (riderId: string, day?: string) => {
     .sort((a, b) => String(b.ts).localeCompare(String(a.ts)))
     .map(toRiderEvent);
   return { rider_id: riderId, date: target, events };
+};
+
+/**
+ * 真实采集入库：手机端粗筛出的候选事件（带原始特征）走这里。
+ * 复核规则与后端一致 —— reviewEvent 定 confidence/deduction，然后按当天重算分数。
+ */
+export const localIngestEvents = async (payload: {
+  rider_id: string;
+  events: {
+    type: string;
+    ts: string;
+    lat?: number | null;
+    lon?: number | null;
+    speed_kmh?: number | null;
+    heading?: number | null;
+    accuracy?: number | null;
+    raw?: Record<string, unknown> | null;
+  }[];
+}) => {
+  const db = loadDB();
+  if (!db.riders.some((r) => r.rider_id === payload.rider_id)) throw new ApiError("骑手不存在", 404);
+  const accepted: string[] = [];
+  const skipped: { type: string; reason: string }[] = [];
+  const days = new Set<string>();
+
+  payload.events.forEach((cand, i) => {
+    if (!EVENT_LABEL[cand.type]) {
+      skipped.push({ type: cand.type, reason: "未知事件类型" });
+      return;
+    }
+    const ev: RawEvent = {
+      event_id: nextId(`ev_live_${Date.now().toString(36)}_${i}`, db.events as unknown as Record<string, unknown>[], "event_id"),
+      rider_id: payload.rider_id,
+      type: cand.type,
+      ts: cand.ts,
+      lat: cand.lat ?? null,
+      lon: cand.lon ?? null,
+      speed_kmh: cand.speed_kmh ?? null,
+      heading: cand.heading ?? null,
+      accuracy: cand.accuracy ?? null,
+      raw_json: cand.raw ? JSON.stringify(cand.raw) : null,
+    };
+    const review = reviewEvent(ev, db.osm_ways ?? []);
+    ev.confidence = review.confidence;
+    ev.deduction = review.deduction;
+    ev.original_deduction = review.deduction;
+    ev.status = review.status;
+    ev.review_note = review.review_note;
+    ev.created_at = nowIso();
+    db.events.push(ev);
+    accepted.push(ev.event_id);
+    days.add(dayOf(ev.ts));
+  });
+
+  days.forEach((day) => {
+    saveDetail(db, payload.rider_id, recomputeScore(payload.rider_id, day, {
+      events: db.events,
+      trips: db.trips,
+      helmets: db.helmet_checks,
+    }));
+  });
+  saveDB(db);
+  return { ok: true, accepted: accepted.length, skipped };
 };
 
 export const localSubmitAppeal = async (payload: {

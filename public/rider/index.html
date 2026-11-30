@@ -536,6 +536,35 @@ svg{display:block;max-width:100%}
   .phone-screen{border:0}
   .phone-body{overflow:visible}
 }
+
+/* ── R6 骑行采集（真实传感器） ── */
+.collect-hero{padding:2px 0 0}
+.perm{border:1px solid var(--line);border-radius:16px;background:var(--paper-2);padding:14px 15px;margin-top:10px;display:flex;align-items:center;gap:12px}
+.perm .ico{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:rgba(20,50,45,.07);flex:0 0 auto}
+.perm .ico svg{width:18px;height:18px}
+.perm .txt{min-width:0;flex:1}
+.perm .txt b{display:block;font-size:13px;font-weight:600}
+.perm .txt span{display:block;font-size:11.5px;line-height:1.55;color:var(--ink-muted);margin-top:3px}
+.chip-state{font-size:10.5px;font-family:var(--mono);padding:3px 8px;border-radius:999px;background:rgba(20,50,45,.08);color:var(--ink-2);white-space:nowrap}
+.chip-state.on{background:rgba(63,111,102,.16);color:#2f6f68}
+.chip-state.deny{background:rgba(176,72,63,.14);color:#a5443a}
+.live-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.live{border:1px solid var(--line);border-radius:14px;padding:12px 13px;background:var(--paper-2)}
+.live b{display:block;font-family:var(--mono);font-size:21px;letter-spacing:-.02em;line-height:1.1}
+.live b small{font-size:11px;color:var(--ink-muted);margin-left:3px;font-family:var(--sans)}
+.live span{display:block;font-size:11px;color:var(--ink-muted);margin-top:5px}
+.ev-log{margin-top:16px}
+.ev-log h4{font-size:12px;font-weight:600;color:var(--ink-2);display:flex;justify-content:space-between;align-items:center}
+.ev-log ul{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ev-log li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--paper-2);display:flex;justify-content:space-between;gap:10px;font-size:12px;line-height:1.5}
+.ev-log li b{font-weight:600}
+.ev-log li span{color:var(--ink-muted);font-family:var(--mono);font-size:11px;white-space:nowrap}
+.collect-actions{display:flex;gap:10px;margin-top:16px}
+.collect-actions .btn{flex:1}
+.cam-wrap{margin-top:14px;border-radius:16px;overflow:hidden;position:relative;background:#0f2422;aspect-ratio:3/4;display:grid;place-items:center}
+.cam-wrap video,.cam-wrap canvas{width:100%;height:100%;object-fit:cover;display:block}
+.cam-hint{position:absolute;inset:auto 0 0 0;padding:10px 12px;background:linear-gradient(transparent,rgba(8,24,22,.82));color:#e8f4f1;font-size:11.5px;line-height:1.5}
+.cam-empty{color:#9fc0ba;font-size:12px;text-align:center;padding:0 20px;line-height:1.7}
 </style>
 </head>
 <body>
@@ -658,14 +687,16 @@ svg{display:block;max-width:100%}
   }
 
   const SCREEN_META = {
-    login:['R1','登录'],home:['R2','首页安全卡'],detail:['R3','安全状态详情'],appeal:['R4','申诉复核'],helmet:['R5','头盔自查']
+    login:['R1','登录'],home:['R2','首页安全卡'],detail:['R3','安全状态详情'],appeal:['R4','申诉复核'],helmet:['R5','头盔自查'],collect:['R6','骑行采集']
   };
 
   const defaultState = {
     screen:'home', currentRider:'r_wang', station:'center',
     status:'normal', loginStation:'center', loginError:'', loginPhone:'13800000000', loginCode:'',
     selectedEvent:'ev1', appealReason:'事件误判', appealNote:'', appealSuccess:false, appealError:'',
-    expandedEvent:null, toast:'', helmetCheckedFor:null
+    expandedEvent:null, toast:'', helmetCheckedFor:null,
+    collectRunning:false, permGeo:'idle', permMotion:'idle', liveSpeed:null, liveAcc:null, liveAccPeak:0,
+    liveAccuracy:null, collectStartedAt:null, candidates:[], collectError:'', camOn:false, camError:''
   };
 
   let state = {...defaultState};
@@ -724,7 +755,8 @@ svg{display:block;max-width:100%}
     state.appealSuccess = false;
     if(state.status === 'error' || state.status === 'empty') state.status = 'normal';
     save();
-    render();
+    renderPhone();
+    window.scrollTo({top:0, behavior:'smooth'});
   }
 
   function levelPill(level){
@@ -804,6 +836,7 @@ svg{display:block;max-width:100%}
         }).join('') + '</div>' +
       '</section>' +
       '<div class="action-row"><button class="text-action" type="button" data-nav="detail" data-od-id="rider-detail-cta">查看扣分明细 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button class="text-action accent" type="button" data-nav="appeal">申诉复核</button></div>' +
+      '<button class="appeal-line" type="button" data-nav="collect" data-od-id="rider-collect-entry"><span><b>开始骑行采集</b> 用手机真实定位与加速度</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>' +
       '<button class="appeal-line" type="button" data-nav="appeal" data-od-id="rider-appeal-entry"><span><b>对评分有疑问？</b> 可申诉复核</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>' +
     '</section>';
   }
@@ -915,6 +948,253 @@ svg{display:block;max-width:100%}
     '</section>';
   }
 
+  /* ───────── R6 骑行采集：真开传感器 ───────── */
+  const COLLECT_LABEL = { harsh_brake:'急刹', speeding:'超速', phone_use:'玩手机', motor_lane:'机动车道', sidewalk:'人行道', reverse:'疑似逆行', red_light_hint:'路口急减速', accident:'事故' };
+  const COLLECT = { geoWatch:null, motionOn:false, speedBuf:[], accBuf:[], lastSpeedingAt:0, lastBrakeAt:0 };
+
+  function collectReset(){
+    if(COLLECT.geoWatch != null && navigator.geolocation){ navigator.geolocation.clearWatch(COLLECT.geoWatch); }
+    COLLECT.geoWatch = null;
+    if(COLLECT.motionOn){ window.removeEventListener('devicemotion', onMotion); COLLECT.motionOn = false; }
+    COLLECT.speedBuf = []; COLLECT.accBuf = [];
+  }
+
+  function demoStamp(){
+    // 演示环境：把实时采集归到数据窗口的最后一天，避免和脚本数据分叉
+    const day = (ENGINE && ENGINE.data && ENGINE.data.today) ? ENGINE.data.today : new Date().toISOString().slice(0,10);
+    return day + 'T' + new Date().toTimeString().slice(0,8);
+  }
+
+  function pushCandidate(type, extra){
+    state.candidates.push({ type:type, ts:demoStamp(),
+      lat:state.liveLat == null ? null : state.liveLat,
+      lon:state.liveLon == null ? null : state.liveLon,
+      speed_kmh:state.liveSpeed == null ? null : Math.round(state.liveSpeed * 10) / 10,
+      accuracy:state.liveAccuracy == null ? null : Math.round(state.liveAccuracy),
+      raw:extra || {} });
+    if(state.candidates.length > 30) state.candidates.shift();
+  }
+
+  function onPos(pos){
+    const c = pos.coords;
+    state.permGeo = 'on';
+    state.liveSpeed = (c.speed != null && !isNaN(c.speed)) ? c.speed * 3.6 : null;
+    state.liveAccuracy = c.accuracy;
+    state.liveLat = c.latitude; state.liveLon = c.longitude;
+    if(state.liveSpeed != null){
+      COLLECT.speedBuf.push({ t:Date.now(), kmh:state.liveSpeed });
+      if(COLLECT.speedBuf.length > 12) COLLECT.speedBuf.shift();
+      const win = COLLECT.speedBuf.slice(-5);
+      if(win.length === 5){
+        const span = (win[4].t - win[0].t) / 1000;
+        const allFast = win.every(x => x.kmh > 25);
+        if(allFast && span >= 3 && Date.now() - COLLECT.lastSpeedingAt > 10000){
+          COLLECT.lastSpeedingAt = Date.now();
+          const avg = win.reduce((a,b) => a + b.kmh, 0) / win.length;
+          pushCandidate('speeding', { avg_speed:Math.round(avg*10)/10, window_s:Math.round(span) });
+          showToast('记录一次超速候选（' + Math.round(avg) + ' km/h）');
+        }
+      }
+    }
+    if(state.collectRunning) renderPhone();
+  }
+
+  function onGeoError(err){
+    state.permGeo = 'deny';
+    state.collectError = (err && err.code === 1)
+      ? '定位权限被拒绝：点地址栏左侧的权限图标允许定位，再点一次「开始采集」。'
+      : (err && err.code === 3)
+        ? '定位超时：到窗边或室外再试。'
+        : '拿不到定位：这个页面需要 HTTPS（或 localhost），并且设备要打开定位服务。';
+    renderPhone();
+  }
+
+  function onMotion(e){
+    const a = e.acceleration || e.accelerationIncludingGravity;
+    if(!a || a.x == null) return;
+    const mag = Math.sqrt(a.x*a.x + a.y*a.y + a.z*a.z);
+    const linear = e.acceleration ? mag : Math.abs(mag - 9.81);
+    state.permMotion = 'on';
+    if(state.collectError && state.collectError.indexOf('运动传感器') === 0) state.collectError = '';
+    state.liveAcc = linear;
+    const now = Date.now();
+    COLLECT.accBuf.push({ t:now, v:linear });
+    if(COLLECT.accBuf.length > 60) COLLECT.accBuf.shift();
+    if(linear > state.liveAccPeak) state.liveAccPeak = linear;
+
+    const tail = COLLECT.accBuf.filter(x => now - x.t <= 400);
+    const sustained = tail.length >= 2 && tail.every(x => x.v > 3.3);
+    if(sustained && Math.abs(now - COLLECT.lastBrakeAt) > 6000){
+      COLLECT.lastBrakeAt = now;
+      const sp = COLLECT.speedBuf.filter(x => now - x.t <= 2000);
+      const peakKmh = sp.length ? Math.max.apply(null, sp.map(x => x.kmh || 0)) : 0;
+      const nowKmh = state.liveSpeed == null ? 0 : state.liveSpeed;
+      const drop = Math.max(0, peakKmh - nowKmh);
+      pushCandidate('harsh_brake', { accel_peak:Math.round(linear*100)/100, gps_drop_kmh:Math.round(drop*10)/10, smooth_imu:false, screen_active:false });
+      showToast(drop >= 5 ? '记录一次急刹候选（降速 ' + Math.round(drop) + ' km/h）' : '加速度尖峰：降速不足 5 km/h，复核会判颠簸');
+    }
+    if(state.collectRunning) renderPhone();
+  }
+
+  function collectStart(){
+    state.collectError = '';
+    if(!navigator.geolocation){ state.collectError = '这个浏览器不支持定位。'; renderPhone(); return; }
+    state.collectRunning = true;
+    state.collectStartedAt = Date.now();
+    state.candidates = [];
+    state.liveAccPeak = 0;
+    COLLECT.speedBuf = []; COLLECT.accBuf = [];
+    COLLECT.geoWatch = navigator.geolocation.watchPosition(onPos, onGeoError, { enableHighAccuracy:true, maximumAge:1000, timeout:15000 });
+
+    const startMotion = function(){
+      if(!COLLECT.motionOn){ window.addEventListener('devicemotion', onMotion, { passive:true }); COLLECT.motionOn = true; }
+      state.permMotion = 'on';
+      renderPhone();
+    };
+    if(typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function'){
+      DeviceMotionEvent.requestPermission().then(function(res){
+        if(res === 'granted'){ startMotion(); return; }
+        // 未授予也照挂监听：部分 Android 浏览器不返回 granted，但事件照发
+        state.permMotion = 'idle';
+        state.collectError = '运动传感器未获授权：iOS 需要在弹窗里点「允许」；如果一直没数据，就是这台设备不给网页传感器。';
+        if(!COLLECT.motionOn){ window.addEventListener('devicemotion', onMotion, { passive:true }); COLLECT.motionOn = true; }
+        renderPhone();
+      }).catch(function(){
+        if(!COLLECT.motionOn){ window.addEventListener('devicemotion', onMotion, { passive:true }); COLLECT.motionOn = true; }
+        renderPhone();
+      });
+    } else if(typeof DeviceMotionEvent !== 'undefined'){
+      startMotion();
+    } else {
+      state.permMotion = 'deny';
+      state.collectError = '这台设备没有暴露运动传感器（电脑上通常没有），只有定位能用。';
+    }
+    renderPhone();
+    showToast('开始采集：骑行中自动记录候选事件');
+  }
+
+  function collectStop(){
+    state.collectRunning = false;
+    collectReset();
+    renderPhone();
+    showToast(state.candidates.length ? ('已停止，' + state.candidates.length + ' 条候选等上传') : '已停止：这一段没有触发候选事件');
+  }
+
+  async function collectUpload(){
+    const events = state.candidates.slice();
+    const before = (ENGINE && ENGINE.data && ENGINE.data.riders[state.currentRider]) ? ENGINE.data.riders[state.currentRider].score : null;
+    if(!events.length){ showToast('还没有候选事件可上传'); return; }
+    if(!ENGINE){ showToast('引擎没加载，刷新一次再试'); return; }
+    try{
+      const res = await ENGINE.ingestEvents({ rider_id:state.currentRider, events:events.map(function(c){
+        return { type:c.type, ts:c.ts, lat:c.lat, lon:c.lon, speed_kmh:c.speed_kmh, accuracy:c.accuracy, raw:c.raw };
+      }) });
+      const rid = state.currentRider;
+      const after = ENGINE.data.riders[rid] ? ENGINE.data.riders[rid].score : null;
+      const dim = ENGINE.data.riders[rid] ? ENGINE.data.riders[rid].dims : null;
+      const capped = dim && dim.behavior != null && dim.behavior <= 20;
+      state.candidates = [];
+      renderPhone();
+      if(before != null && after != null && before !== after){
+        showToast('已上传 ' + ((res && res.accepted) || events.length) + ' 条：总分 ' + before + ' → ' + after);
+      } else if(capped){
+        showToast('已上传 ' + ((res && res.accepted) || events.length) + ' 条：当天行为分已到下限（20/40），再加扣分也不会掉分');
+      } else {
+        showToast('已上传 ' + ((res && res.accepted) || events.length) + ' 条：写入 ' + (ENGINE.data.today || '当天'));
+      }
+    }catch(err){
+      showToast('上传失败：' + ((err && err.message) || '未知错误'));
+    }
+  }
+
+  function renderCollect(){
+    const r = rider(state.currentRider);
+    const geoChip = state.permGeo === 'on' ? '<span class="chip-state on">已授权</span>'
+      : state.permGeo === 'deny' ? '<span class="chip-state deny">被拒绝</span>' : '<span class="chip-state">未授权</span>';
+    const mocChip = state.permMotion === 'on' ? '<span class="chip-state on">已授权</span>'
+      : state.permMotion === 'deny' ? '<span class="chip-state deny">被拒绝</span>' : '<span class="chip-state">未授权</span>';
+    const dur = state.collectStartedAt ? Math.max(0, Math.round((Date.now() - state.collectStartedAt)/1000)) : 0;
+    const cands = state.candidates.slice().reverse().map(function(c){
+      return '<li><b>' + esc(COLLECT_LABEL[c.type] || c.type) +
+        '<br><span style="font-family:inherit;color:var(--ink-muted);font-size:11px">' + esc(
+          c.type === 'harsh_brake' ? ('降速 ' + (c.raw.gps_drop_kmh || 0) + ' km/h · 峰值 ' + (c.raw.accel_peak || 0) + ' m/s²')
+          : c.type === 'speeding' ? ('窗口均速 ' + (c.raw.avg_speed || 0) + ' km/h')
+          : '已记录') + '</span></b><span>' + esc(fmtTime(c.ts)) + '</span></li>';
+    }).join('');
+    return '<section class="screen" data-od-id="rider-collect">' + offlineBanner() +
+      backHead('R6','骑行采集','COLLECT') +
+      '<div class="collect-hero"><h3 style="font-size:15px;font-weight:650;margin:0 0 6px">用这台手机的真传感器</h3>' +
+        '<p style="font-size:12.5px;line-height:1.7;color:var(--ink-muted);margin:0">定位与加速度都由浏览器提供，需要你授权。采集只在本机做粗筛，候选事件带原始特征上传，复核规则与后端同一套。</p></div>' +
+      '<div class="perm"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.4"/></svg></span>' +
+        '<div class="txt"><b>定位（GPS）</b><span>算速度，判断机动车道与人行道</span></div>' + geoChip + '</div>' +
+      '<div class="perm"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M4 12h16"/><circle cx="12" cy="12" r="3"/></svg></span>' +
+        '<div class="txt"><b>运动传感器（加速度）</b><span>抓急刹与颠簸，iOS 会弹一次窗</span></div>' + mocChip + '</div>' +
+      '<div class="live-grid">' +
+        '<div class="live"><b>' + (state.liveSpeed == null ? '—' : Math.round(state.liveSpeed)) + '<small>km/h</small></b><span>当前速度' + (state.liveAccuracy != null ? (' · ±' + Math.round(state.liveAccuracy) + ' m') : '') + '</span></div>' +
+        '<div class="live"><b>' + (state.liveAcc == null ? '—' : state.liveAcc.toFixed(2)) + '<small>m/s²</small></b><span>加速度 · 峰值 ' + state.liveAccPeak.toFixed(2) + '</span></div>' +
+        '<div class="live"><b>' + dur + '<small>s</small></b><span>本段时长</span></div>' +
+        '<div class="live"><b>' + state.candidates.length + '<small>条</small></b><span>候选事件</span></div>' +
+      '</div>' +
+      (state.collectError ? '<p class="form-error" role="alert" style="margin-top:12px">' + esc(state.collectError) + '</p>' : '') +
+      '<div class="collect-actions">' +
+        (state.collectRunning
+          ? '<button class="btn btn-secondary" type="button" data-action="collect-stop">停止采集</button>'
+          : '<button class="btn btn-primary" type="button" data-action="collect-start">开始采集</button>') +
+        '<button class="btn btn-secondary" type="button" data-action="collect-upload"' + (state.candidates.length ? '' : ' disabled') + '>上传并复核</button>' +
+      '</div>' +
+      '<div class="ev-log"><h4><span>候选事件</span><span>' + state.candidates.length + ' / 30</span></h4>' +
+        (cands ? '<ul>' + cands + '</ul>' : '<p class="empty-inline">还没有候选事件。骑一段，超速或急刹会自动出现。</p>') +
+      '</div>' +
+      '<div class="disclaimer" style="margin-top:16px"><b>电脑上看不到加速度是正常的</b><br>笔记本没有运动传感器，只能拿到定位。真机在 HTTPS 下才有数据；这也是为什么演示要在手机上打开。</div>' +
+    '</section>';
+  }
+
+  /* ───────── R5 头盔自查：真开摄像头，只在本机看一眼 ───────── */
+  const HCAM = { stream:null, timer:null };
+
+  function stopCam(){
+    if(HCAM.timer){ clearTimeout(HCAM.timer); HCAM.timer = null; }
+    if(HCAM.stream){ HCAM.stream.getTracks().forEach(function(t){ try{ t.stop(); }catch(e){} }); HCAM.stream = null; }
+    state.camOn = false;
+  }
+
+  async function helmetCamera(){
+    if(state.camOn){ stopCam(); renderPhone(); showToast('镜头已关闭，今天还没记录'); return; }
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      state.camError = '这个浏览器不支持摄像头（需要 HTTPS 或 localhost）。';
+      renderPhone(); return;
+    }
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'user' }, audio:false });
+      HCAM.stream = stream; state.camOn = true; state.camError = '';
+      renderPhone();
+      const v = document.getElementById('camVideo');
+      if(v){ v.srcObject = stream; try{ await v.play(); }catch(e){} }
+      showToast('镜头已打开：看一眼系带，3 秒后自动关闭');
+      HCAM.timer = setTimeout(async function(){
+        // 只在本机画一帧确认画面正常 —— 不保存、不上传
+        const v2 = document.getElementById('camVideo');
+        const c = document.getElementById('camCanvas');
+        if(c && v2 && v2.videoWidth){ c.width = v2.videoWidth; c.height = v2.videoHeight; c.getContext('2d').drawImage(v2, 0, 0, c.width, c.height); }
+        stopCam();
+        try{
+          if(ENGINE && ENGINE.helmetCheck){ await ENGINE.helmetCheck(state.currentRider); }
+          state.helmetCheckedFor = state.currentRider;
+          save(); renderPhone();
+          showToast('自查完成：今天记一次。照片没有上传，也没有存下来');
+        }catch(err){
+          state.camError = '记录失败：' + ((err && err.message) || '未知错误');
+          renderPhone();
+        }
+      }, 3000);
+    }catch(err){
+      state.camError = (err && err.name === 'NotAllowedError')
+        ? '摄像头权限被拒绝：点地址栏左侧的权限图标允许后重试。'
+        : ('打不开摄像头：' + ((err && err.message) || '未知错误'));
+      renderPhone();
+    }
+  }
+
   function renderHelmet(){
     const r = rider(state.currentRider);
     const h = HELMET[r.id] || {checked:false,streak:0};
@@ -925,11 +1205,15 @@ svg{display:block;max-width:100%}
       '<div class="helmet-hero"><div class="helmet-ring" style="--ring:' + Math.min(100, streak/7*100) + '%"><div class="helmet-center"><b>' + streak + '<small>天</small></b><span>已连续自查</span></div></div>' +
         '<h3>' + (checked ? '今天已记录' : '出发前，花 3 秒检查') + '</h3>' +
         '<p>系带扣紧、扣具居中、帽檐不挡视线。戴好再出发。</p>' +
+        (state.camOn
+          ? '<div class="cam-wrap"><video id="camVideo" autoplay muted playsinline></video><canvas id="camCanvas" hidden></canvas><div class="cam-hint">正在看前置镜头 · 3 秒后自动关闭，不上传也不保存</div></div>'
+          : '<div class="cam-wrap">' + (state.camError ? '<div class="cam-empty">' + esc(state.camError) + '</div>' : '<div class="cam-empty">打开前置镜头看一眼系带<br>只在本机显示 3 秒，不拍照、不上传</div>') + '</div>') +
+        '<button class="btn helmet-btn" type="button" data-action="helmet-cam" data-od-id="rider-helmet-camera">' + (state.camOn ? '关闭镜头' : '打开镜头看一眼') + '</button>' +
         '<button class="btn helmet-btn' + (checked ? ' is-done' : '') + '" type="button" data-action="helmet" data-od-id="rider-helmet-check"' + (checked ? ' disabled' : '') + '>' + (checked ? '今天已记录 ✓' : '今天我戴了') + '</button>' +
         '<div class="streak-track" aria-label="连续自查 ' + streak + ' 天，目标 7 天">' + Array.from({length:7},(_,i) => '<span class="' + (i < Math.min(7,streak) ? 'on':'') + '"></span>').join('') + '</div>' +
         '<div class="streak-label"><span>连续进度</span><span>' + Math.min(7,streak) + ' / 7</span></div>' +
       '</div>' +
-      '<div class="disclaimer"><b>本演示不上传任何照片，只记录今天自查过。</b><br>头盔自查不计入 100 分，只记录今天这一次打卡。</div>' +
+      '<div class="disclaimer"><b>镜头是真的，照片一张都不留。</b><br>打开摄像头只为让你看一眼系带，画面只在内存里停 3 秒，不拍照、不上传、不做人脸识别。头盔自查也不计入 100 分，只记录今天打卡。</div>' +
       '<p class="safety-note"><b>为什么只做打卡</b><br>头盔能降低 60%–70% 头部重伤风险。自查不是考核，只是一次提醒。</p>' +
     '</section>';
   }
@@ -965,6 +1249,7 @@ svg{display:block;max-width:100%}
     else if(state.screen === 'detail') content = renderDetail();
     else if(state.screen === 'appeal') content = renderAppeal();
     else if(state.screen === 'helmet') content = renderHelmet();
+    else if(state.screen === 'collect') content = renderCollect();
     else content = renderHome();
 
     body.className = 'phone-body' + (isLogin ? ' no-tabs' : '');
@@ -1106,6 +1391,10 @@ svg{display:block;max-width:100%}
           return;
         }
         if(action === 'retry'){ state.status = 'normal'; renderPhone(); return; }
+        if(action === 'collect-start'){ collectStart(); return; }
+        if(action === 'collect-stop'){ collectStop(); return; }
+        if(action === 'collect-upload'){ collectUpload(); return; }
+        if(action === 'helmet-cam'){ helmetCamera(); return; }
         if(action === 'toggle-event'){
           const id = actionEl.dataset.id;
           if(!id) return;
@@ -1170,6 +1459,11 @@ svg{display:block;max-width:100%}
   }
 
   restore();
+  // 调试钩子：便于自动化测试驱动传感器回调（不参与业务逻辑）
+  window.__collect = { onPos:onPos, onMotion:onMotion, start:collectStart, stop:collectStop,
+    get:function(){ return { permGeo:state.permGeo, permMotion:state.permMotion, running:state.collectRunning,
+      err:state.collectError, speed:state.liveSpeed, candidates:state.candidates.slice(), camOn:state.camOn }; } };
+
   hydrateFromURL();
   bind();
   (async () => {

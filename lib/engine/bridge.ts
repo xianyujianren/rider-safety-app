@@ -13,6 +13,7 @@ import {
   localHelmetStatus,
   localHistory,
   localInterventions,
+  localIngestEvents,
   localLogin,
   localMyAppeals,
   localOverview,
@@ -335,6 +336,19 @@ const api = {
       ? (Object.keys(STATION_KEY) as string[]).find((k) => STATION_KEY[k] === payload.station)
       : undefined;
     const res = await localLogin(payload.phone, payload.code, stationId);
+    await api.hydrate();
+    return res;
+  },
+  /** 手机端真实采集上报：候选事件进引擎复核、入库、重算当天分数 */
+  async ingestEvents(payload: {
+    rider_id: string;
+    events: {
+      type: string; ts: string; lat?: number | null; lon?: number | null;
+      speed_kmh?: number | null; heading?: number | null; accuracy?: number | null;
+      raw?: Record<string, unknown> | null;
+    }[];
+  }) {
+    const res = await localIngestEvents(payload);
     await api.hydrate();
     return res;
   },
