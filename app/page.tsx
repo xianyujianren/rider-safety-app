@@ -127,6 +127,12 @@ export default function Home() {
           >
             源码
           </a>
+          <a
+            className="underline decoration-ink/20 underline-offset-4 hover:text-ink/70"
+            href={`${BASE}/demo/index.html`}
+          >
+            演示稿（答辩用，19 屏）
+          </a>
           <span className="w-full text-ink/35 md:w-auto">
             课程小组作业 · 演示原型，非生产系统
           </span>
