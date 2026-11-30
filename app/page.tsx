@@ -4,6 +4,8 @@
  */
 import Link from "next/link";
 
+const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
 const entries = [
   {
     href: "/rider",
@@ -61,9 +63,9 @@ export default function Home() {
 
         <div className="mt-10 grid gap-5 md:grid-cols-2">
           {entries.map((e, i) => (
-            <Link
+            <a
               key={e.href}
-              href={e.href}
+              href={`${BASE}${e.href}/index.html`}
               className="group flex flex-col rounded-[24px] border border-ink/8 bg-[#fcfcfa] p-6 transition hover:-translate-y-0.5 hover:border-ink/16 hover:shadow-[0_18px_40px_rgba(19,37,41,0.10)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               style={{ animation: `fadeSlide 420ms ease-out ${120 + i * 90}ms both` }}
             >
@@ -94,9 +96,22 @@ export default function Home() {
               <span className="mt-5 text-[14px] font-medium" style={{ color: e.accent }}>
                 {e.cta}
               </span>
-            </Link>
+            </a>
           ))}
         </div>
+
+        <p className="mt-8 text-[13px] leading-relaxed text-ink/55">
+          以上两个入口是重做后的界面母版（可点、可切屏，数据为演示快照）。
+          另有一版把评分引擎装进前端的工程实现：
+          <Link className="mx-1 underline decoration-ink/20 underline-offset-4 hover:text-ink" href={`${BASE}/app/rider/index.html`}>
+            骑手端
+          </Link>
+          ·
+          <Link className="mx-1 underline decoration-ink/20 underline-offset-4 hover:text-ink" href={`${BASE}/app/station/index.html`}>
+            站长端
+          </Link>
+          ——分数在本地按同一套规则实时计算，申诉通过会真的回滚。
+        </p>
 
         <footer className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-2 text-[12.5px] text-ink/45">
           <span>演示账号：13800000000 / 1234（已预填）</span>

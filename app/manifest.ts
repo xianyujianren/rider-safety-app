@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "安全画像 · 骑手安全状态评估",
     short_name: "安全画像",
     description: "四维评分、可解释扣分、可申诉、只关怀不处罚的骑手安全状态。",
-    start_url: "./rider/",
+    start_url: "./app/rider/",
     scope: "./",
     display: "standalone",
     orientation: "portrait",
