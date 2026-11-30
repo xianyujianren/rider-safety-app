@@ -587,6 +587,7 @@ svg{display:block;max-width:100%}
   <p style="padding:24px;color:oklch(0.96 0.006 90);font-family:sans-serif">需要启用 JavaScript 才能查看可交互原型。</p>
 </noscript>
 
+<script src="../engine.js"></script>
 <script>
 (() => {
   'use strict';
@@ -596,65 +597,48 @@ svg{display:block;max-width:100%}
     '优秀':'good','良好':'good','注意':'warn','高风险':'risk','样本不足':'low'
   };
 
-  const RIDERS = {
-    r_wang:{
-      id:'r_wang', name:'王*', station:'center', score:50, level:'高风险',
-      note:'建议约谈、调整排班或培训', date:'2026-11-30', eventCount:7,
-      dims:{behavior:20,fatigue:10,trend:10,stability:10},
-      dimNotes:{behavior:'单日扣分封顶 20',fatigue:'单次最长 3.6 小时',trend:'近 7 天事件 91 → 99',stability:'记录完整'},
-      suggestions:[
-        '这周急刹 7 次，多是被加塞时贴太近，提前 2 秒松油门能省一半。',
-        '连续骑行 3.6 小时，午高峰后记得休息 15 分钟。',
-        '夜班 3 次，回程别抄近路走人行道。'
-      ]
-    },
-    r_chen:{ id:'r_chen',name:'陈*',station:'high',score:93,level:'优秀',note:'保持得很好，注意休息',date:'2026-11-30',eventCount:1,
-      dims:{behavior:38,fatigue:30,trend:15,stability:10},dimNotes:{behavior:'本周无新增扣分',fatigue:'日累计 7.2 小时',trend:'事件数平稳',stability:'记录完整'},
-      suggestions:['保持当前节奏，连续骑行 2 小时就休息 10 分钟。','夜班回程尽量走照明更好的主路。','出发前花 3 秒确认头盔系带。'] },
-    r_liu:{ id:'r_liu',name:'刘*',station:'center',score:88,level:'优秀',note:'保持得很好，注意休息',date:'2026-11-30',eventCount:2,
-      dims:{behavior:38,fatigue:30,trend:10,stability:10},dimNotes:{behavior:'本周无新增扣分',fatigue:'日累计 8.1 小时',trend:'近 7 天事件 12 → 12',stability:'记录完整'},
-      suggestions:['保持当前节奏，连续骑行 2 小时就休息 10 分钟。','午高峰后补水，别把休息留在收工后。','出发前花 3 秒确认头盔系带。'] },
-    r_sun:{ id:'r_sun',name:'孙*',station:'high',score:83,level:'样本不足',note:'样本不足，多骑几天再来看看',date:'2026-11-30',eventCount:0,
-      dims:{behavior:38,fatigue:30,trend:10,stability:5},dimNotes:{behavior:'本周无新增扣分',fatigue:'日累计 6.8 小时',trend:'记录天数不足',stability:'仅 3 天有效记录'},
-      suggestions:['再多骑几天，样本够了再看趋势。','当前先保持出发前头盔自查。','有异常事件可以在详情里查看。'] },
-    r_xu:{ id:'r_xu',name:'徐*',station:'high',score:77,level:'良好',note:'整体平稳，注意别赶时间',date:'2026-11-30',eventCount:3,
-      dims:{behavior:34,fatigue:25,trend:10,stability:8},dimNotes:{behavior:'急刹 3 次',fatigue:'日累计 9.0 小时',trend:'与上周持平',stability:'有 1 天记录缺口'},
-      suggestions:['跟车距离再拉开 1 秒，急刹会明显少。','午后连续骑行超过 3 小时，记得休息。','保持头盔自查，别漏掉夜班。'] },
-    r_zhao:{ id:'r_zhao',name:'赵*',station:'center',score:66,level:'注意',note:'建议减少急刹，保持车距',date:'2026-11-30',eventCount:5,
-      dims:{behavior:34,fatigue:17,trend:10,stability:5},dimNotes:{behavior:'急刹 3 次',fatigue:'日累计 10.2 小时',trend:'与上周持平',stability:'有 2 天记录缺口'},
-      suggestions:['急刹集中在午高峰，提前 2 秒松油门。','日累计超过 10 小时，建议午后再休一次。','夜班回程避开施工路段。'] }
-  };
+  // ── 数据层：全部来自 ../engine.js（与 App 内同一套评分规则、同一份本地库）
+  // 原来是写死的演示快照，现在每次渲染前从引擎快照同步；写操作走引擎后重新同步。
+  let RIDERS = {};
+  let DEDUCTS = {};
+  let EVENTS = {};
+  let HINTS = [];
+  let APPEALS = [];
+  let HELMET = {};
+  const ENGINE = window.SafeRide || null;
 
-  const DEDUCTS = {
-    behavior:{ label:'行为安全',score:20,max:40,note:'单日扣分上限 20',rows:[
-      {label:'急刹 7 次',v:14,event:'ev1'},{label:'超速 2 次',v:4,event:'ev3'},
-      {label:'人行道骑行 3 次',v:2,event:'ev4'},{label:'机动车道骑行 1 次',v:1,event:'ev7'}
-    ]},
-    fatigue:{ label:'疲劳健康',score:10,max:30,note:'连续骑行与日累计各扣 10 分',rows:[
-      {label:'连续骑行 >3 小时 3 次',v:10,event:null},{label:'日累计 11.0 小时（>10h）',v:10,event:null}
-    ]},
-    trend:{ label:'风险趋势',score:10,max:20,note:'近 7 天事件 91 → 99，上升',rows:[] },
-    stability:{ label:'骑行稳定',score:10,max:10,note:'记录完整',rows:[] }
-  };
+  function toDeducts(r){
+    const out = {};
+    Object.keys(r.deducts || {}).forEach(k => {
+      const d = r.deducts[k];
+      out[k] = { label:d.label, score:d.score, max:d.max, note:d.note, rows:(d.rows || []).map(x => ({ label:x.label, v:Math.abs(Number(x.v) || 0) })) };
+    });
+    return out;
+  }
 
-  const EVENTS = {
-    ev1:{id:'ev1',label:'急刹',ts:'2026-11-30T08:12:00',speed:28.6,confidence:'high',deduction:-2,status:'confirmed',note:'GPS 2 秒内降速 12.6 km/h，判定成立。'},
-    ev3:{id:'ev3',label:'超速',ts:'2026-11-30T12:40:00',speed:31.2,confidence:'high',deduction:-2,status:'confirmed',note:'持续 4 秒超过 28 km/h。'},
-    ev4:{id:'ev4',label:'人行道',ts:'2026-11-30T13:18:00',speed:12.0,confidence:'medium',deduction:-1,status:'confirmed',note:'人行道骑行 6 秒，单日封顶 2 分。'},
-    ev7:{id:'ev7',label:'机动车道',ts:'2026-11-30T18:05:00',speed:19.6,confidence:'medium',deduction:-1,status:'confirmed',note:'该路段无非机动车道标注，按借道豁免复核。'},
-    ev5:{id:'ev5',label:'逆行',ts:'2026-11-30T15:02:00',speed:9.5,confidence:'low',deduction:0,status:'low_confidence',note:'航向偏差证据不足，仅提示，不扣分。'},
-    ev6:{id:'ev6',label:'玩手机',ts:'2026-11-30T16:20:00',speed:14.2,confidence:'low',deduction:0,status:'low_confidence',note:'低置信度，仅提示，不扣分。'}
-  };
-
-  const HINTS = [EVENTS.ev5, EVENTS.ev6];
-
-  const APPEALS = [
-    {id:'ap_demo_1',rider:'r_wang',event:'ev1',label:'急刹',reason:'事件误判',note:'减速带误判为急刹',status:'pending',created_at:'2026-11-30T09:10:00',original_deduction:-2,resolution:''},
-    {id:'ap_demo_2',rider:'r_zhao',event:'ev3',label:'超速',reason:'数据错误',note:'定位速度异常',status:'rejected',created_at:'2026-11-29T18:40:00',original_deduction:-2,resolution:'复核后维持原判，定位与速度记录一致。'}
-  ];
-
-  // 04 快照只给出王* 3 天、刘* 7 天、陈* 2 天、赵* 2 天；未记录的两名骑手保持 0。
-  const HELMET = { r_wang:{checked:false,streak:3}, r_chen:{checked:true,streak:2}, r_liu:{checked:true,streak:7}, r_zhao:{checked:false,streak:2}, r_sun:{checked:false,streak:0}, r_xu:{checked:false,streak:0} };
+  function syncEngine(){
+    if(!ENGINE || !ENGINE.data) return;
+    const data = ENGINE.data;
+    RIDERS = {};
+    data.riderList.forEach(r => {
+      RIDERS[r.id] = { id:r.id, name:r.name, station:r.station, score:r.score, level:r.level,
+        note:r.note, date:r.date, eventCount:r.eventCount, dims:r.dims, dimNotes:r.dimNotes,
+        suggestions:r.suggestions, events:r.events, deducts:r.deducts||{}, helmet:r.helmet||null };
+    });
+    const cur = RIDERS[state.currentRider] ? state.currentRider : (data.riderList[0] ? data.riderList[0].id : undefined);
+    if(cur) state.currentRider = cur;
+    const r = RIDERS[cur] || { events:[] };
+    DEDUCTS = toDeducts(r);
+    EVENTS = {};
+    (r.events || []).forEach(e => { EVENTS[e.id] = { id:e.id, label:e.label, ts:e.ts, speed:e.speed, confidence:e.confidence, deduction:e.deduction, status:e.status, note:e.note }; });
+    HINTS = (r.events || []).filter(e => !(Number(e.deduction) > 0)).map(e => EVENTS[e.id] || e);
+    APPEALS = (r.appeals || []).map(a => ({ id:a.appeal_id, rider:a.rider_id, event:a.event_id, label:a.label || '事件',
+      reason:a.reason, note:a.note, status:a.status, created_at:a.created_at,
+      original_deduction:a.original_deduction, deduction:a.deduction, resolution:a.resolution || '' }));
+    const h = r.helmet || { checked:false, streak:0 };
+    HELMET = {};
+    if(cur) HELMET[cur] = { checked:h.checked, streak:h.streak };
+  }
 
   function restoreHelmet(){
     try{
@@ -893,7 +877,7 @@ svg{display:block;max-width:100%}
   }
 
   function appealableEvents(r){
-    return r.id === 'r_wang' ? [EVENTS.ev1, EVENTS.ev3, EVENTS.ev4, EVENTS.ev7] : [];
+    return (r.events || []).filter(e => Number(e.deduction) > 0 || e.status === 'appealed');
   }
 
   function statusPill(status){
@@ -969,6 +953,7 @@ svg{display:block;max-width:100%}
   }
 
   function renderPhone(){
+    syncEngine();
     const body = $('#phoneBody');
     if(!body) return;
     const isLogin = state.screen === 'login';
@@ -1070,13 +1055,21 @@ svg{display:block;max-width:100%}
     if(!state.appealReason){ state.appealError = '先选一个申诉原因。'; renderPhone(); return; }
     const ev = events.find(e => e.id === state.selectedEvent);
     if(!ev){ state.appealError = '这条事件已经不在可申诉列表里，换一条试试。'; renderPhone(); return; }
-    if(APPEALS.some(a => a.rider === r.id && a.event === ev.id && a.status === 'pending')){
-      state.appealError = '这条事件已经在复核中，不用重复提交。'; renderPhone(); return;
-    }
-    APPEALS.unshift({id:'ap_' + Date.now(),rider:r.id,event:ev.id,label:ev.label,reason:state.appealReason,note:state.appealNote || '未填写补充说明',status:'pending',created_at:'2026-11-30T10:00:00',original_deduction:ev.deduction,resolution:''});
-    state.appealSuccess = true; state.appealError = ''; state.appealNote = '';
-    renderPhone();
-    showToast('已提交，运营会在 1 个工作日内复核。');
+    if(!ENGINE){ state.appealError = '本地评分引擎没有加载，刷新一下再试。'; renderPhone(); return; }
+    const btn = $('#appealForm .btn-primary');
+    if(btn) btn.disabled = true;
+    ENGINE.submitAppeal({ rider_id:r.id, event_id:ev.id, reason:state.appealReason, note:state.appealNote })
+      .then(res => {
+        state.appealSuccess = true; state.appealError = ''; state.appealNote = ''; state.appealReason = '';
+        renderPhone();
+        showToast((res && res.message) || '已提交，运营会在 1 个工作日内复核。');
+      })
+      .catch(err => {
+        if(btn) btn.disabled = false;
+        state.appealError = err && err.message ? err.message : '提交失败，稍后再试。';
+        state.appealSuccess = false;
+        renderPhone();
+      });
   }
 
   function handleNav(target){
@@ -1122,13 +1115,14 @@ svg{display:block;max-width:100%}
         if(action === 'helmet'){
           const r = rider(state.currentRider);
           const h = HELMET[r.id] || {checked:false,streak:0};
-          if(!h.checked){
-            state.helmetCheckedFor = r.id;
-            h.checked = true;
-            h.streak += 1;
-            persistHelmet();
-            renderPhone();
-            showToast('今天已记录，连续 ' + h.streak + ' 天。');
+          if(!h.checked && ENGINE){
+            actionEl.disabled = true;
+            ENGINE.helmetCheck(r.id).then(() => {
+              state.helmetCheckedFor = r.id;
+              renderPhone();
+              const after = (ENGINE.data.riders[r.id] || {}).helmet || {streak:0};
+              showToast('今天已记录，连续 ' + after.streak + ' 天。');
+            }).catch(err => { actionEl.disabled = false; showToast(err && err.message ? err.message : '记录失败'); });
           }
           return;
         }
@@ -1165,11 +1159,17 @@ svg{display:block;max-width:100%}
     });
   }
 
-  hydrateFromURL();
   restore();
-  restoreHelmet();
+  hydrateFromURL();
   bind();
-  renderPhone();
+  (async () => {
+    if(ENGINE){
+      try { await ENGINE.hydrate(); } catch(err){ console.error('[engine] hydrate failed', err); }
+    }
+    syncEngine();
+    hydrateFromURL();   // URL 参数要等引擎数据到位后再应用（此前 RIDERS 还是空的）
+    renderPhone();
+  })();
   if(state.status === 'loading'){
     setTimeout(() => {
       if(state.status === 'loading'){ state.status = 'normal'; renderPhone(); }

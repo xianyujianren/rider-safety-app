@@ -25,12 +25,56 @@ import { DEMO_TODAY, loadDB, nextId, nowIso, saveDB, type DB } from "./store";
 const DEMO_SMS_CODE = "1234";
 const HISTORY_DAYS = 14;
 
-const detailFor = (db: DB, riderId: string, day: string) =>
-  recomputeScore(riderId, day, {
+type Detail = ReturnType<typeof recomputeScore>;
+
+/**
+ * 分数口径：**存量优先**。
+ * Python 后端是「事件入库时重算、写进 daily_scores，读接口直接查表」；
+ * 这里保持一致 —— 有存过的当天结果就用它，没有才算。
+ * 否则种子里的历史分数会随查看时间漂移（例如赵* 66 变 69），
+ * 报告、PPT、演示稿上的数字就会对不上。
+ */
+const storedDetail = (db: DB, riderId: string, day: string): Detail | null => {
+  const row = (db.daily_scores ?? []).find((r) => r.rider_id === riderId && r.score_date === day);
+  if (!row || !row.detail_json) return null;
+  try {
+    const parsed = JSON.parse(row.detail_json) as Detail;
+    if (!parsed || !parsed.dimensions) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+};
+
+const saveDetail = (db: DB, riderId: string, detail: Detail): void => {
+  if (!db.daily_scores) db.daily_scores = [];
+  const row = {
+    rider_id: riderId,
+    score_date: detail.date,
+    behavior: detail.dimensions.behavior.score,
+    fatigue: detail.dimensions.fatigue.score,
+    trend: detail.dimensions.trend.score,
+    stability: detail.dimensions.stability.score,
+    total: detail.total,
+    level: detail.level,
+    detail_json: JSON.stringify(detail),
+  };
+  const idx = db.daily_scores.findIndex((r) => r.rider_id === riderId && r.score_date === detail.date);
+  if (idx >= 0) db.daily_scores[idx] = row;
+  else db.daily_scores.push(row);
+};
+
+const detailFor = (db: DB, riderId: string, day: string): Detail => {
+  const stored = storedDetail(db, riderId, day);
+  if (stored) return stored;
+  const fresh = recomputeScore(riderId, day, {
     events: db.events,
     trips: db.trips,
     helmets: db.helmet_checks,
   });
+  saveDetail(db, riderId, fresh);
+  return fresh;
+};
 
 const addDays = (day: string, delta: number): string => {
   const [y, m, d] = day.split("-").map(Number);
@@ -143,6 +187,11 @@ export const localSubmitAppeal = async (payload: {
   // 申诉期间扣分暂不生效（status=appealed 不进扣分集合）
   ev.status = "appealed";
   ev.review_note = `${ev.review_note ?? ""}（骑手已申诉，等待复核）`;
+  saveDetail(
+    db,
+    payload.rider_id,
+    recomputeScore(payload.rider_id, dayOf(ev.ts), { events: db.events, trips: db.trips, helmets: db.helmet_checks }),
+  );
   saveDB(db);
   return { ok: true, appeal_id: appealId, message: "已提交，复核通过后扣分回滚" };
 };
@@ -198,8 +247,11 @@ export const localHelmetStatus = async (riderId: string) => {
   const mine = new Set(
     db.helmet_checks.filter((h) => h.rider_id === riderId && h.checked).map((h) => h.check_date),
   );
+  // 种子的头盔打卡是按"真实今天"写的，可能比演示日（DEMO_TODAY）还晚；
+  // 取两者较晚者当锚点，连续天数才不会因为跨了一天就归零。
+  const latest = [...mine].sort().pop();
   let streak = 0;
-  let cursor = DEMO_TODAY;
+  let cursor = latest && latest > DEMO_TODAY ? latest : DEMO_TODAY;
   while (mine.has(cursor)) {
     streak += 1;
     cursor = addDays(cursor, -1);
@@ -385,6 +437,13 @@ export const localResolveAppeal = async (
   }
   appeal.resolved_at = nowIso();
   appeal.resolver = resolver;
+  if (ev) {
+    saveDetail(
+      db,
+      appeal.rider_id,
+      recomputeScore(appeal.rider_id, dayOf(ev.ts), { events: db.events, trips: db.trips, helmets: db.helmet_checks }),
+    );
+  }
   saveDB(db);
 
   return {

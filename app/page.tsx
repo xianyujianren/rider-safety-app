@@ -21,7 +21,7 @@ const entries = [
     tag: "站长端",
     title: "这周该找谁聊",
     desc: "站点总览、等级分布、高风险名单、骑手画像与雷达图、申诉复核、干预记录与 7 天效果。",
-    bullets: ["中心城 3 人 / 高新 3 人", "点「通过」扣分立即回滚", "干预时间线"],
+    bullets: ["中心城 5 人 / 高新 5 人", "点「通过」扣分立即回滚", "干预时间线"],
     cta: "以站长身份进入",
     accent: "#557b79",
   },
@@ -53,7 +53,7 @@ export default function Home() {
             ——评分只用于提醒与关怀。
           </p>
           <p className="mt-3 inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-full bg-ink/6 px-4 py-2 text-[13px] text-ink/60">
-            <span>演示数据 6 名骑手 · 274 条事件</span>
+            <span>演示数据 10 名骑手 · 405 条事件</span>
             <span aria-hidden>·</span>
             <span>分数在本机计算，无需联网</span>
             <span aria-hidden>·</span>

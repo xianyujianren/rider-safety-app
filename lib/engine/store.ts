@@ -49,8 +49,21 @@ export interface InterventionRow {
   follow_up_score?: number | null;
 }
 
+export interface DailyScoreRow {
+  rider_id: string;
+  score_date: string;
+  behavior: number | null;
+  fatigue: number | null;
+  trend: number | null;
+  stability: number | null;
+  total: number | null;
+  level: string;
+  detail_json: string | null;
+}
+
 export interface DB {
   riders: RiderRow[];
+  daily_scores: DailyScoreRow[];
   trips: TripRow[];
   events: RawEvent[];
   appeals: AppealRow[];
@@ -73,6 +86,7 @@ const seedDb = (): DB => {
   };
   return {
     riders: structuredClone(s.riders),
+    daily_scores: structuredClone((s as unknown as { daily_scores?: DailyScoreRow[] }).daily_scores ?? []),
     trips: structuredClone(s.trips),
     events: structuredClone(s.events),
     appeals: structuredClone(s.appeals),

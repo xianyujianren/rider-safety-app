@@ -657,7 +657,7 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
     </nav>
 
     <div class="side-foot">
-      <div class="data-window"><b>数据窗口</b>2026-11-17 — 11-30<br>6 名骑手 · 125 次骑行<br>274 条安全事件</div>
+      <div class="data-window" id="dataWindow"><b>数据窗口</b>2026-11-17 — 11-30<br>10 名骑手 · 206 次骑行<br>405 条安全事件</div>
       <div class="user"><span class="user-avatar">站</span><div><b>站长账号</b><span>安全运营 · 已登录</span></div></div>
     </div>
   </aside>
@@ -678,6 +678,7 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
 
 <noscript><p style="padding:24px">需要启用 JavaScript 才能查看可交互原型。</p></noscript>
 
+<script src="../engine.js"></script>
 <script>
 (() => {
   'use strict';
@@ -689,56 +690,69 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
   const VIEW_NAME = {overview:'总览',profile:'骑手画像',appeals:'申诉复核',interventions:'干预记录'};
   const VIEW_EYEBROW = {overview:'STATION / OVERVIEW',profile:'STATION / PROFILE',appeals:'STATION / APPEALS',interventions:'STATION / INTERVENTIONS'};
 
-  const RIDERS = [
-    {id:'r_chen',name:'陈*',station:'high',total:93,level:'优秀',dims:{behavior:38,fatigue:30,trend:15,stability:10},mainRisk:null,riskCount:null},
-    {id:'r_liu',name:'刘*',station:'center',total:88,level:'优秀',dims:{behavior:38,fatigue:30,trend:10,stability:10},mainRisk:null,riskCount:null},
-    {id:'r_sun',name:'孙*',station:'high',total:83,level:'样本不足',dims:{behavior:38,fatigue:30,trend:10,stability:5},mainRisk:null,riskCount:null},
-    {id:'r_xu',name:'徐*',station:'high',total:77,level:'良好',dims:{behavior:34,fatigue:25,trend:10,stability:8},mainRisk:null,riskCount:null},
-    {id:'r_zhao',name:'赵*',station:'center',total:66,level:'注意',dims:{behavior:34,fatigue:17,trend:10,stability:5},mainRisk:null,riskCount:null},
-    {id:'r_wang',name:'王*',station:'center',total:50,level:'高风险',dims:{behavior:20,fatigue:10,trend:10,stability:10},mainRisk:'急刹',riskCount:7}
-  ];
+  /* ── 数据层：由 public/engine.js（lib/engine 打出来的评分子集）注入 ── */
+  var ENGINE = window.SafeRide || null;
+  let RIDERS = [];
+  let EVENTS = [];
+  let HISTORY_DATES = [];
+  let HISTORY_WANG = [];
+  let SUGGESTIONS_WANG = [];
+  let APPEALS = [];
+  let INTERVENTIONS = [];
+  let DEDUCTS = {};
 
-  const EVENTS = [
-    {id:'ev1',rider:'r_wang',type:'harsh_brake',label:'急刹',ts:'2026-11-30T08:12:00',speed:28.6,confidence:'high',deduction:-2,status:'confirmed',note:'GPS 2 秒内降速 12.6 km/h，判定成立。'},
-    {id:'ev2',rider:'r_wang',type:'harsh_brake',label:'急刹',ts:'2026-11-30T09:04:00',speed:24.1,confidence:'high',deduction:-2,status:'confirmed',note:'与前车距离不足，峰值 4.1 m/s²。'},
-    {id:'ev3',rider:'r_wang',type:'speeding',label:'超速',ts:'2026-11-30T12:40:00',speed:31.2,confidence:'high',deduction:-2,status:'confirmed',note:'持续 4 秒超过 28 km/h。'},
-    {id:'ev4',rider:'r_wang',type:'sidewalk',label:'人行道',ts:'2026-11-30T13:18:00',speed:12.0,confidence:'medium',deduction:-1,status:'confirmed',note:'人行道骑行 6 秒，单日封顶 2 分。'},
-    {id:'ev5',rider:'r_wang',type:'reverse',label:'逆行',ts:'2026-11-30T15:02:00',speed:9.5,confidence:'low',deduction:0,status:'low_confidence',note:'航向偏差证据不足，仅提示，不扣分。'},
-    {id:'ev6',rider:'r_wang',type:'phone_use',label:'玩手机',ts:'2026-11-30T16:20:00',speed:14.2,confidence:'low',deduction:0,status:'low_confidence',note:'低置信度，仅提示，不扣分。'},
-    {id:'ev7',rider:'r_wang',type:'motor_lane',label:'机动车道',ts:'2026-11-30T18:05:00',speed:19.6,confidence:'medium',deduction:-1,status:'confirmed',note:'该路段无非机动车道标注，按借道豁免复核。'}
-  ];
+  const DIM_LABEL = {behavior:'行为安全',fatigue:'疲劳健康',trend:'风险趋势',stability:'骑行稳定'};
 
-  const HISTORY_WANG = [48,48,48,48,51,51,53,53,53,53,50,50,50,50];
-  const HISTORY_DATES = ['11-17','11-18','11-19','11-20','11-21','11-22','11-23','11-24','11-25','11-26','11-27','11-28','11-29','11-30'];
-  const SUGGESTIONS_WANG = [
-    '本周急刹 7 次，建议跟车距离拉到 3 秒以上。',
-    '连续骑行超 3 小时 3 次，建议调整午高峰后的排班。',
-    '夜间骑行 3 次，建议回程避开人行道路段。'
-  ];
+  function toStationDeducts(r){
+    const out = {};
+    Object.keys(r.deducts || {}).forEach(k => {
+      const d = r.deducts[k];
+      out[k] = {label:d.label || DIM_LABEL[k], score:d.score, max:d.max, note:d.note || '',
+        rows:(d.rows || []).map(x => ({label:x.label, v:-Math.abs(Number(x.v) || 0)}))};
+    });
+    return out;
+  }
 
-  // MOCK：提交时间与赵* 的原始扣分不在 04 快照里，仅用于展示完整复核流程。
-  let APPEALS = [
-    {appeal_id:'ap_demo_1',event_id:'ev1',rider_id:'r_wang',rider_name:'王*',reason:'事件误判',note:'减速带误判为急刹',status:'pending',created_at:'2026-11-30T09:10:00',resolved_at:null,resolver:null,resolution_note:null,label:'急刹',ts:'2026-11-30T08:12:00',deduction:-2,original_deduction:-2},
-    {appeal_id:'ap_demo_2',event_id:'ev3',rider_id:'r_zhao',rider_name:'赵*',reason:'数据错误',note:'定位速度异常',status:'rejected',created_at:'2026-11-29T18:40:00',resolved_at:'2026-11-29T20:10:00',resolver:'站长账号',resolution_note:'复核后维持原判，定位与速度记录一致。',label:'超速',ts:'2026-11-29T18:32:00',deduction:-2,original_deduction:-2}
-  ];
+  function syncEngineStation(){
+    if(!ENGINE || !ENGINE.data) return;
+    const data = ENGINE.data;
+    const cur = data.riders[state.selectedRider] || data.riderList[0];
+    if(cur) state.selectedRider = cur.id;
 
-  // MOCK：干预日期为演示时间，不改变 04 中的 3 条记录与观察中状态。
-  let INTERVENTIONS = [
-    {id:1,rider_id:'r_wang',rider_name:'王*',method:'已约谈',operator:'站长账号',note:'提醒注意车距，谈到减速带误判',created_at:'2026-11-28',effect:{result:'pending',note:'记录不满 7 天'}},
-    {id:2,rider_id:'r_wang',rider_name:'王*',method:'已调班',operator:'站长账号',note:'减少夜间班次，日累计控制在 8 小时内',created_at:'2026-11-27',effect:{result:'pending',note:'记录不满 7 天'}},
-    {id:3,rider_id:'r_liu',rider_name:'刘*',method:'已培训',operator:'站长账号',note:'安全课程第 2 期',created_at:'2026-11-25',effect:{result:'pending',note:'记录不满 7 天'}}
-  ];
+    RIDERS = data.riderList.map(r => {
+      const top = Object.keys(r.deducts || {}).map(k => r.deducts[k]).flatMap(d => d.rows || [])
+        .sort((a,b) => Math.abs(b.v) - Math.abs(a.v))[0];
+      const confirmed = (r.events || []).filter(e => Number(e.deduction) > 0);
+      return {id:r.id, name:r.name, station:r.station, total:r.score, level:r.level,
+        dims:r.dims, mainRisk: top ? String(top.label).replace(/\s*\d+\s*次$/, '') : null,
+        riskCount: confirmed.length};
+    });
 
-  const DEDUCTS = {
-    behavior:{label:'行为安全',score:20,max:40,raw:21,note:'原始扣 21，单日封顶 20',rows:[
-      {label:'急刹 7 次',v:-14},{label:'超速 2 次',v:-4},{label:'人行道骑行 3 次',v:-2},{label:'机动车道骑行 1 次',v:-1}
-    ]},
-    fatigue:{label:'疲劳健康',score:10,max:30,note:'连续骑行与日累计各扣 10',rows:[
-      {label:'连续骑行 >3 小时 3 次',v:-10},{label:'日累计 11.0 小时（>10h）',v:-10}
-    ]},
-    trend:{label:'风险趋势',score:10,max:20,note:'近 7 天事件 91 → 99，上升',rows:[]},
-    stability:{label:'骑行稳定',score:10,max:10,note:'记录完整',rows:[]}
-  };
+    EVENTS = [];
+    data.riderList.forEach(r => (r.events || []).forEach(e => {
+      EVENTS.push({id:e.id, rider:r.id, type:e.type, label:e.label, ts:e.ts, speed:e.speed,
+        confidence:e.confidence, deduction:e.deduction, status:e.status, note:e.note});
+    }));
+
+    const hist = (data.riders[state.selectedRider] || {}).history || [];
+    HISTORY_DATES = hist.map(h => String(h.score_date || '').slice(5));
+    HISTORY_WANG = hist.map(h => h.total);
+    SUGGESTIONS_WANG = (data.riders[state.selectedRider] || {}).suggestions || [];
+    DEDUCTS = cur ? toStationDeducts(cur) : {};
+
+    APPEALS = (data.appeals || []).map(a => ({
+      appeal_id:a.appeal_id, event_id:a.event_id, rider_id:a.rider_id, rider_name:a.rider_name,
+      reason:a.reason, note:a.note, status:a.status, created_at:a.created_at,
+      resolved_at:a.resolved_at, resolver:a.resolver, resolution_note:a.resolution_note,
+      label:a.label, ts:a.ts, deduction:a.deduction, original_deduction:a.original_deduction
+    }));
+
+    INTERVENTIONS = (data.interventions || []).map(i => ({
+      id:i.id, rider_id:i.rider_id, rider_name:i.rider_name, method:i.method, operator:i.operator,
+      note:i.note, created_at:i.created_at,
+      effect:{result:(i.effect && i.effect.result) || 'pending', note:(i.effect && i.effect.note) || ''}
+    }));
+  }
 
   const defaultState = {
     view:'overview', station:'all', selectedRider:'r_wang', status:'normal',
@@ -755,7 +769,7 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
   const param = name => new URLSearchParams(location.search).get(name) || '';
   const stationRiders = () => state.station === 'all' ? RIDERS : RIDERS.filter(r => r.station === state.station);
   const riderById = id => RIDERS.find(r => r.id === id) || RIDERS[5];
-  const levelFor = total => total == null ? '样本不足' : total >= 90 ? '优秀' : total >= 80 ? '良好' : total >= 60 ? '注意' : '高风险';
+  const levelFor = total => total == null ? '样本不足' : total >= 85 ? '优秀' : total >= 70 ? '良好' : total >= 55 ? '注意' : '高风险';
   const scoreText = v => v == null ? '——' : String(v);
   const signed = v => v == null ? '—' : v < 0 ? '−' + Math.abs(v) : String(v);
 
@@ -847,17 +861,23 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
   function lineChart(values, opts = {}){
     const w = opts.w || 760, h = opts.h || 190;
     const pad = {l:36,r:16,t:12,b:27};
-    const min = 40, max = 60;
+    // 纵轴跟着数据走；60 分阈值线只在区间内才画
+    const lo = Math.min.apply(null, values), hi = Math.max.apply(null, values);
+    const span = Math.max(6, hi - lo);
+    const mid = (lo + hi) / 2;
+    const min = Math.max(0, Math.floor((mid - span * 0.9) / 5) * 5);
+    const max = Math.min(100, Math.ceil((mid + span * 0.9) / 5) * 5);
     const x = i => pad.l + (w - pad.l - pad.r) * i / Math.max(1,values.length - 1);
     const y = v => pad.t + (max - v) / (max - min) * (h - pad.t - pad.b);
     const pts = values.map((v,i) => [x(i), y(v)]);
     const line = pts.map((p,i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
     const area = line + ' L' + pts[pts.length-1][0].toFixed(1) + ' ' + (h - pad.b) + ' L' + pts[0][0].toFixed(1) + ' ' + (h - pad.b) + ' Z';
-    const ticks = [40,50,60].map(v => '<line class="grid" x1="' + pad.l + '" y1="' + y(v).toFixed(1) + '" x2="' + (w-pad.r) + '" y2="' + y(v).toFixed(1) + '"/><text x="' + (pad.l-8) + '" y="' + (y(v)+3).toFixed(1) + '" text-anchor="end">' + v + '</text>').join('');
+    const tickVals = [min, Math.round((min+max)/2/5)*5, max].filter((v,i,a) => a.indexOf(v) === i);
+    const ticks = tickVals.map(v => '<line class="grid" x1="' + pad.l + '" y1="' + y(v).toFixed(1) + '" x2="' + (w-pad.r) + '" y2="' + y(v).toFixed(1) + '"/><text x="' + (pad.l-8) + '" y="' + (y(v)+3).toFixed(1) + '" text-anchor="end">' + v + '</text>').join('');
     const points = pts.map((p,i) => '<circle class="point" cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="2.6" style="--i:' + i + '"/>').join('');
     const labels = [0,6,13].map(i => '<text x="' + x(i).toFixed(1) + '" y="' + (h-7) + '" text-anchor="' + (i === 0 ? 'start' : i === 13 ? 'end' : 'middle') + '">' + HISTORY_DATES[i] + '</text>').join('');
     return '<svg class="' + (opts.cls || 'trend-chart') + '" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + esc(opts.label || '14 天安全分趋势') + '">' +
-      '<line class="threshold" x1="' + pad.l + '" y1="' + y(60).toFixed(1) + '" x2="' + (w-pad.r) + '" y2="' + y(60).toFixed(1) + '"/>' +
+      (60 > min && 60 < max ? '<line class="threshold" x1="' + pad.l + '" y1="' + y(60).toFixed(1) + '" x2="' + (w-pad.r) + '" y2="' + y(60).toFixed(1) + '"/>' : '') +
       ticks + labels +
       '<path class="area" d="' + area + '"/><path class="line" d="' + line + '" pathLength="1"/>' + points +
       (opts.lastLabel ? '<text class="last" x="' + (pts[pts.length-1][0]-4) + '" y="' + (pts[pts.length-1][1]-10) + '" text-anchor="end">' + opts.lastLabel + '</text>' : '') +
@@ -1019,8 +1039,12 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
   }
 
   function deductBlock(r){
-    if(r.id !== 'r_wang') return '<div class="panel-empty">这位骑手当前没有扣分明细。<br>四维为空，说明没有触发扣分事件。</div>';
-    return '<div class="cap-note"><b>行为安全原始扣 21</b> · 单日封顶 20，所以显示 20 / 40</div><table class="deduct-table"><tbody>' +
+    const groups = Object.keys(DEDUCTS || {});
+    const hasRows = groups.some(k => (DEDUCTS[k].rows || []).length);
+    if(!groups.length || !hasRows) return '<div class="panel-empty">这位骑手当前没有扣分明细。<br>四维为空，说明没有触发扣分事件。</div>';
+    const beh = DEDUCTS.behavior;
+    const capNote = beh && beh.raw > beh.max ? '<div class="cap-note"><b>行为安全原始扣 ' + Math.round(beh.raw) + '</b> · 单日封顶 ' + beh.max + '，所以显示 ' + beh.score + ' / ' + beh.max + '</div>' : '';
+    return capNote + '<table class="deduct-table"><tbody>' +
       Object.keys(DEDUCTS).map(k => {
         const g = DEDUCTS[k];
         const rows = g.rows.map(row => '<tr class="item"><td>' + esc(row.label) + '</td><td class="v">' + signed(row.v) + '</td></tr>').join('');
@@ -1046,9 +1070,9 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
   function profile(){
     const r = profileRider();
     const list = visibleRiders();
-    const wangHistory = HISTORY_WANG.slice(0,-1).concat(r.id === 'r_wang' ? r.total : 50);
+    const wangHistory = (HISTORY_WANG && HISTORY_WANG.length) ? HISTORY_WANG.slice() : [];
     const interventions = INTERVENTIONS.filter(i => i.rider_id === r.id);
-    const hasHistory = r.id === 'r_wang';
+    const hasHistory = wangHistory.length > 0;
     const helmet = HELMET_DAYS[r.id] ? '头盔自查 ' + HELMET_DAYS[r.id] + ' 天' : '头盔记录未同步';
     return '<section class="view" data-od-id="station-profile">' + offlineStrip() +
       '<header class="profile-head" data-od-id="station-profile-head"><div><button class="back" type="button" data-action="back-overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>返回总览</button><div class="profile-name"><h1>' + esc(r.name) + ' · ' + esc(r.level) + '</h1>' + levelPill(r.level) + '<span class="profile-scoreline"><b>' + scoreText(r.total) + '</b><span>/ 100</span></span></div><p class="sub">' + esc(STATION_NAME[r.station]) + ' · 更新于 11-30 · ' + helmet + '</p></div>' +
@@ -1056,7 +1080,7 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
       '<div class="profile-grid">' +
         '<section class="card span4" data-od-id="profile-radar"><div class="card-head"><div><h2>四维得分</h2><p>按满分归一化，只看结构</p></div><span class="aside">' + scoreText(r.total) + ' / 100</span></div><div class="radar-box">' + radarChart(r) + dimsBlock(r) + '</div></section>' +
         '<section class="card span5" data-od-id="profile-history"><div class="card-head"><div><h2>近 14 天</h2><p>' + (hasHistory ? '总分从 48 回到 53，再落到当天的 ' + r.total : '历史分数还没有同步到当前快照') + '</p></div><span class="aside">' + (hasHistory ? '48 → 53 → ' + r.total : '—') + '</span></div>' + (hasHistory ? lineChart(wangHistory,{w:520,h:176,cls:'history-chart',label:r.name + ' 近 14 天安全分'}) + '<div class="history-foot"><span>11-17 <b>48</b> → 11-23 <b>53</b> → 11-30 <b>' + r.total + '</b></span><span><b>急刹</b> 是主要波动</span></div>' : '<div class="panel-empty" style="padding:42px 10px">这名骑手的历史分数还没有导入。<br>先看今天的四维与事件明细。</div>') + '</section>' +
-        '<section class="card span3" data-od-id="profile-suggestions"><div class="card-head"><div><h2>系统建议</h2><p>只给可执行动作</p></div><span class="aside">' + (r.id === 'r_wang' ? '3 条' : '暂无') + '</span></div>' + (r.id === 'r_wang' ? '<ol class="suggest-list">' + SUGGESTIONS_WANG.map((s,i) => '<li><span class="idx">0' + (i+1) + '</span><span>' + esc(s) + '</span></li>').join('') + '</ol><p class="profile-note">建议由规则生成，不评价人。记录干预后 7 天回看效果。</p>' : '<div class="panel-empty">当前没有系统建议。<br>先观察本周事件分布，再记录干预。</div>') + '</section>' +
+        '<section class="card span3" data-od-id="profile-suggestions"><div class="card-head"><div><h2>系统建议</h2><p>只给可执行动作</p></div><span class="aside">' + (SUGGESTIONS_WANG.length ? SUGGESTIONS_WANG.length + ' 条' : '暂无') + '</span></div>' + (SUGGESTIONS_WANG.length ? '<ol class="suggest-list">' + SUGGESTIONS_WANG.map((s,i) => '<li><span class="idx">0' + (i+1) + '</span><span>' + esc(s) + '</span></li>').join('') + '</ol><p class="profile-note">建议由规则生成，不评价人。记录干预后 7 天回看效果。</p>' : '<div class="panel-empty">当前没有系统建议。<br>先观察本周事件分布，再记录干预。</div>') + '</section>' +
         '<section class="card span7" data-od-id="profile-deductions"><div class="card-head"><div><h2>扣分明细</h2><p>每一项都能回到原始事件</p></div><span class="aside">满分 100</span></div>' + deductBlock(r) + '</section>' +
         '<div class="side-stack span5">' +
           '<section class="card" data-od-id="profile-interventions"><div class="card-head"><div><h2>干预记录</h2><p>' + (interventions.length ? '记录后 7 天回看效果' : '还没有记录') + '</p></div><span class="aside">' + interventions.length + ' 条</span></div>' + interventionsMini(r) + '</section>' +
@@ -1165,23 +1189,22 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
     const a = APPEALS.find(x => x.appeal_id === id);
     if(!a) return false;
     if(a.status !== 'pending'){ toast('这条已经处理过了'); render(); return false; }
-    if(action === 'approve'){
-      a.status = 'approved';
-      a.resolution_note = '扣分已回滚';
-      a.resolved_at = '2026-11-30T12:00:00';
-      a.resolver = '站长账号';
-      a.deduction = 0;
-      state.appealFilter = 'pending';
-      toast('已通过 · 扣分已回滚，骑手端分数已更新');
-    }else{
-      a.status = 'rejected';
-      a.resolution_note = note;
-      a.resolved_at = '2026-11-30T12:00:00';
-      a.resolver = '站长账号';
-      state.appealFilter = 'pending';
-      toast('已驳回，理由已同步给骑手');
+    state.appealFilter = 'pending';
+    const done = action === 'approve' ? '已通过 · 扣分已回滚，骑手端分数已更新' : '已驳回，理由已同步给骑手';
+    if(!ENGINE){
+      // 没加载引擎时不该出现，兜底只改内存并提示
+      a.status = action === 'approve' ? 'approved' : 'rejected';
+      render();
+      toast(done);
+      return true;
     }
-    render();
+    ENGINE.resolveAppeal(id, action, note).then(() => ENGINE.hydrate()).then(() => {
+      render();
+      toast(done);
+    }).catch(err => {
+      console.error('[engine] resolve failed', err);
+      toast('复核没保存成功：' + (err && err.message ? err.message : '未知错误'));
+    });
     return true;
   }
 
@@ -1198,9 +1221,15 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
         const note = $('#intNote',dlg).value.trim();
         if(!note){ $('#dialogError',dlg).textContent = '补一句备注，7 天后回看时用得上'; return false; }
         const r = riderById(rid);
-        INTERVENTIONS.unshift({id:Date.now(),rider_id:rid,rider_name:r.name,method,operator:'站长账号',note,created_at:'2026-11-30',effect:{result:'pending',note:'记录不满 7 天'}});
-        toast('已记录 · ' + method + ' · ' + r.name);
-        render();
+        if(ENGINE){
+          ENGINE.recordIntervention({rider_id:rid, method, note, operator:'站长账号'})
+            .then(() => ENGINE.hydrate())
+            .then(() => { render(); toast('已记录 · ' + method + ' · ' + r.name); })
+            .catch(err => { console.error('[engine] intervention failed', err); toast('没保存成功：' + (err && err.message ? err.message : '未知错误')); });
+        }else{
+          render();
+          toast('已记录 · ' + method + ' · ' + r.name);
+        }
         return true;
       }
     });
@@ -1219,6 +1248,13 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
 
   /* ───────────────────────── render / bind ───────────────────────── */
   function render(){
+    syncEngineStation();
+    const win = document.getElementById('dataWindow');
+    if(win && ENGINE && ENGINE.data && ENGINE.data.overview){
+      const c = ENGINE.data.counts || {};
+      win.innerHTML = '<b>数据窗口</b>' + (function(){ const r = ENGINE.data.range; return (r && r.start ? r.start + ' — ' + r.end : (typeof r === 'string' ? r : '2026-11-17 — 11-30')); })() +
+        '<br>' + (c.riders || RIDERS.length) + ' 名骑手 · ' + (c.trips || 0) + ' 次骑行<br>' + (c.events || 0) + ' 条安全事件';
+    }
     const visible = stationRiders();
     $('#navRiders').textContent = String(visible.length);
     if(!visible.some(r => r.id === state.selectedRider) && visible.length) state.selectedRider = visible[0].id;
@@ -1338,7 +1374,14 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
 
   hydrate();
   bind();
-  render();
+  (async () => {
+    if(ENGINE){
+      try { await ENGINE.hydrate(); } catch(err){ console.error('[engine] hydrate failed', err); }
+    }
+    syncEngineStation();
+    hydrate();   // URL 参数要等引擎数据到位后再应用（此前 RIDERS 还是空的）
+    render();
+  })();
   if(state.status === 'loading'){
     setTimeout(() => { if(state.status === 'loading'){ state.status='normal'; render(); } }, 1300);
   }
