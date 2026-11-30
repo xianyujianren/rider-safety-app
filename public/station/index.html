@@ -139,9 +139,9 @@ svg{display:block;max-width:100%}
 }
 .data-window b{display:block;color:var(--fg);font-weight:400;font-size:11px;letter-spacing:.04em}
 .user{margin-top:12px;display:flex;align-items:center;gap:9px;padding:9px 5px 0;border-top:1px solid var(--dark-line)}
-.user-avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--bg);font-size:12px;font-weight:650;flex:0 0 auto}
+.user-avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#08201c;font-size:13px;font-weight:700;line-height:1;flex:0 0 auto;font-family:var(--sans)}
 .user b{display:block;font-size:12px;line-height:1.25;font-weight:550}
-.user span{display:block;font-size:10.5px;color:var(--dark-muted);margin-top:2px}
+.user div span{display:block;font-size:10.5px;color:var(--dark-muted);margin-top:2px}
 
 .workspace{min-width:0;height:100dvh;display:flex;flex-direction:column;background:var(--paper)}
 .topbar{
@@ -158,6 +158,26 @@ svg{display:block;max-width:100%}
 .snap-chip.is-offline i{background:var(--warn)}
 .top-user{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink-2)}
 .top-user .a{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--paper);font-size:11px;font-weight:600}
+.gate{position:fixed;inset:0;display:grid;place-items:center;background:var(--paper);z-index:80;padding:24px}
+.gate[hidden]{display:none}
+.gate-card{width:min(420px,100%);border:1px solid var(--line);border-radius:22px;background:var(--paper-2);padding:30px 30px 26px;box-shadow:0 24px 60px rgba(10,30,26,.10)}
+.gate-brand{display:flex;align-items:center;gap:10px}
+.gate-brand .mark{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--ink);color:var(--paper)}
+.gate-brand b{display:block;font-size:14px;letter-spacing:-.01em}
+.gate-brand span{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:var(--ink-muted);margin-top:2px}
+.gate h1{margin:26px 0 0;font-size:26px;letter-spacing:-.04em;line-height:1.2}
+.gate p.lead{margin-top:10px;font-size:12.5px;line-height:1.7;color:var(--ink-muted)}
+.gate form{margin-top:22px;display:flex;flex-direction:column;gap:14px}
+.gate label{display:block;font-size:11px;color:var(--ink-muted);margin-bottom:6px}
+.gate label span{color:var(--accent-deep)}
+.gate input{width:100%;height:42px;padding:0 12px;border:1px solid var(--line-strong);border-radius:11px;background:var(--paper);font:inherit;font-size:13px;color:var(--ink)}
+.gate input:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.gate button{height:44px;border-radius:12px;background:var(--ink);color:var(--paper);font-size:13px;font-weight:600;border:0;cursor:pointer}
+.gate .err{margin-top:2px;font-size:11.5px;color:#a5443a}
+.gate .hint{margin-top:16px;font-size:11px;line-height:1.7;color:var(--ink-muted)}
+.gate .hint code{font-family:var(--mono);background:rgba(20,50,45,.07);padding:1px 5px;border-radius:5px}
+.user button.logout{margin-left:auto;font-size:10.5px;color:var(--dark-muted);background:none;border:0;cursor:pointer;padding:4px 2px}
+.user button.logout:hover{color:var(--fg)}
 .main{flex:1;min-height:0;overflow:auto;padding:26px 30px 42px;scrollbar-width:thin}
 .main::-webkit-scrollbar{width:8px}
 .main::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:99px}
@@ -616,7 +636,21 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
 </style>
 </head>
 <body>
-<div class="app">
+<div class="gate" id="gate" hidden>
+  <div class="gate-card">
+    <div class="gate-brand"><span class="mark" aria-hidden="true">安</span><div><b>安骑链 SafeRide</b><span>STATION / SAFETY OPS</span></div></div>
+    <h1>站长后台登录</h1>
+    <p class="lead">按站点隔离查看：只能看到本站骑手的安全状态、申诉与干预记录，看不到自拍照片与身份信息。</p>
+    <form id="gateForm" novalidate>
+      <div><label for="gateAccount">账号 <span>DEMO</span></label><input id="gateAccount" name="account" autocomplete="username" value="station" spellcheck="false"></div>
+      <div><label for="gatePassword">密码 <span>演示固定 1234</span></label><input id="gatePassword" name="password" type="password" autocomplete="current-password" value="1234"></div>
+      <div class="err" id="gateError" role="alert" hidden></div>
+      <button type="submit">进入后台</button>
+    </form>
+    <p class="hint">演示账号 <code>station</code> / 密码 <code>1234</code>。此环境为课程演示原型，数据保存在本机浏览器，未接入真实鉴权服务。</p>
+  </div>
+</div>
+<div class="app" id="appShell">
   <aside class="sidebar" data-od-id="station-sidebar">
     <div class="brand">
       <span class="brand-mark" aria-hidden="true">
@@ -658,7 +692,7 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
 
     <div class="side-foot">
       <div class="data-window" id="dataWindow"><b>数据窗口</b>2026-11-17 — 11-30<br>10 名骑手 · 206 次骑行<br>405 条安全事件</div>
-      <div class="user"><span class="user-avatar">站</span><div><b>站长账号</b><span>安全运营 · 已登录</span></div></div>
+      <div class="user"><span class="user-avatar" id="userAvatar">站</span><div><b id="userName">站长账号</b><span id="userMeta">安全运营 · 已登录</span></div><button type="button" class="logout" data-action="logout">退出</button></div>
     </div>
   </aside>
 
@@ -756,7 +790,8 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
 
   const defaultState = {
     view:'overview', station:'all', selectedRider:'r_wang', status:'normal',
-    search:'', levelFilter:null, appealFilter:'pending', schedule:75, scheduleCommitted:75
+    search:'', levelFilter:null, appealFilter:'pending', schedule:75, scheduleCommitted:75,
+    account: (function(){ try { return localStorage.getItem('saferide.station.account') || ''; } catch(e){ return ''; } })()
   };
 
   let state = {...defaultState};
@@ -844,6 +879,50 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
     state.levelFilter = null;
     if(state.status === 'empty' || state.status === 'error') state.status = 'normal';
     save(); render(); $('#main').scrollTop = 0;
+  }
+
+  function paintAccount(){
+    const name = state.account || '';
+    const el = $('#userName'); if(el) el.textContent = !name ? '未登录' : (name === 'station' ? '站长账号' : name);
+    const av = $('#userAvatar'); if(av) av.textContent = !name ? '—' : (name === 'station' ? '站' : name.charAt(0).toUpperCase());
+    const meta = $('#userMeta'); if(meta) meta.textContent = name ? '安全运营 · 已登录' : '未登录';
+    const tu = document.querySelector('.top-user span:last-child');
+    if(tu) tu.textContent = !name ? '未登录' : (name === 'station' ? '站长账号' : name);
+  }
+
+  function showGate(){
+    const g = $('#gate'); if(!g || !g.hidden) return;
+    g.hidden = false;
+    const shell = $('#appShell'); if(shell) shell.setAttribute('aria-hidden','true');
+    setTimeout(() => { const el = $('#gateAccount'); if(el) el.focus(); }, 60);
+  }
+
+  function hideGate(){
+    const g = $('#gate'); if(!g) return;
+    if(g.hidden) return;
+    g.hidden = true;
+    const shell = $('#appShell'); if(shell) shell.removeAttribute('aria-hidden');
+  }
+
+  function doLogin(){
+    const acc = (($('#gateAccount') || {}).value || '').trim();
+    const pwd = ($('#gatePassword') || {}).value || '';
+    const err = $('#gateError');
+    const fail = msg => { if(err){ err.hidden = false; err.textContent = msg; } const p = $('#gatePassword'); if(p){ p.setAttribute('aria-invalid','true'); p.focus(); p.select(); } };
+    if(acc !== 'station') return fail('账号不对，演示账号是 station');
+    if(pwd !== '1234') return fail('密码不对，演示密码是 1234');
+    if(err){ err.hidden = true; err.textContent = ''; }
+    const p = $('#gatePassword'); if(p) p.removeAttribute('aria-invalid');
+    state.account = acc;
+    try { localStorage.setItem('saferide.station.account', acc); } catch(e){}
+    render();
+    toast('已登录 · 站长账号');
+  }
+
+  function doLogout(){
+    state.account = '';
+    try { localStorage.removeItem('saferide.station.account'); } catch(e){}
+    render();
   }
 
   function setStation(scope){
@@ -1198,7 +1277,7 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
       toast(done);
       return true;
     }
-    ENGINE.resolveAppeal(id, action, note).then(() => ENGINE.hydrate()).then(() => {
+    ENGINE.resolveAppeal(id, action, note, state.account || '站长账号').then(() => ENGINE.hydrate()).then(() => {
       render();
       toast(done);
     }).catch(err => {
@@ -1222,7 +1301,7 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
         if(!note){ $('#dialogError',dlg).textContent = '补一句备注，7 天后回看时用得上'; return false; }
         const r = riderById(rid);
         if(ENGINE){
-          ENGINE.recordIntervention({rider_id:rid, method, note, operator:'站长账号'})
+          ENGINE.recordIntervention({rider_id:rid, method, note, operator: (state.account || '站长账号')})
             .then(() => ENGINE.hydrate())
             .then(() => { render(); toast('已记录 · ' + method + ' · ' + r.name); })
             .catch(err => { console.error('[engine] intervention failed', err); toast('没保存成功：' + (err && err.message ? err.message : '未知错误')); });
@@ -1249,6 +1328,9 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
   /* ───────────────────────── render / bind ───────────────────────── */
   function render(){
     syncEngineStation();
+    paintAccount();
+    if(!state.account){ showGate(); return; }
+    hideGate();
     const win = document.getElementById('dataWindow');
     if(win && ENGINE && ENGINE.data && ENGINE.data.overview){
       const c = ENGINE.data.counts || {};
@@ -1306,7 +1388,16 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
   function clearFilters(){ state.search=''; state.levelFilter=null; render(); }
 
   function bind(){
+    const gateForm = $('#gateForm');
+    if(gateForm){
+      gateForm.addEventListener('submit', e => { e.preventDefault(); doLogin(); });
+      const acc = $('#gateAccount'); if(acc) acc.addEventListener('input', () => { const er=$('#gateError'); if(er) er.hidden = true; });
+      const pwd = $('#gatePassword'); if(pwd) pwd.addEventListener('input', () => { const er=$('#gateError'); if(er) er.hidden = true; });
+    }
     document.addEventListener('click', e => {
+      const out = e.target.closest && e.target.closest('[data-action="logout"]');
+      if(out){ e.preventDefault(); doLogout(); return; }
+
       const nav = e.target.closest('[data-view]');
       if(nav){ goView(nav.dataset.view); return; }
       const actionEl = e.target.closest('[data-action]');
