@@ -1,0 +1,35 @@
+{
+  "name": "rider-safety",
+  "version": "1.0.0",
+  "private": true,
+  "description": "骑手安全状态评估 · 四维评分 + 可解释扣分 + 干预闭环（演示级）",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "backend": "python -m uvicorn backend.app:app --host 0.0.0.0 --port 8000 --reload",
+    "seed": "python -m backend.seed"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "framer-motion": "11.18.2",
+    "next": "15.5.29",
+    "react": "19.1.10",
+    "react-dom": "19.1.10",
+    "tailwind-merge": "2.6.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
+    "@types/node": "22.10.5",
+    "@types/react": "19.1.8",
+    "@types/react-dom": "19.1.6",
+    "autoprefixer": "10.7.1",
+    "postcss": "8.5.34",
+    "tailwindcss": "3.4.19",
+    "typescript": "5.9.3"
+  }
+}
