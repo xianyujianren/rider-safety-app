@@ -2,7 +2,6 @@
  * 入口页：给「把链接发给别人」用的。三张卡片分别进两个端。
  * 全部静态，没有 fetch —— 这版整套系统的分数都在浏览器里算。
  */
-import Link from "next/link";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
@@ -103,13 +102,13 @@ export default function Home() {
         <p className="mt-8 text-[13px] leading-relaxed text-ink/55">
           以上两个入口是重做后的界面母版（可点、可切屏，数据为演示快照）。
           另有一版把评分引擎装进前端的工程实现：
-          <Link className="mx-1 underline decoration-ink/20 underline-offset-4 hover:text-ink" href={`${BASE}/app/rider/index.html`}>
+          <a className="mx-1 underline decoration-ink/20 underline-offset-4 hover:text-ink" href={`${BASE}/app/rider/index.html`}>
             骑手端
-          </Link>
+          </a>
           ·
-          <Link className="mx-1 underline decoration-ink/20 underline-offset-4 hover:text-ink" href={`${BASE}/app/station/index.html`}>
+          <a className="mx-1 underline decoration-ink/20 underline-offset-4 hover:text-ink" href={`${BASE}/app/station/index.html`}>
             站长端
-          </Link>
+          </a>
           ——分数在本地按同一套规则实时计算，申诉通过会真的回滚。
         </p>
 
