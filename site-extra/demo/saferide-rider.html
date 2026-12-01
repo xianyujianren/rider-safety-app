@@ -1,0 +1,1181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>安骑链 SafeRide · 骑手端</title>
+<meta name="description" content="安骑链 SafeRide 骑手端高保真原型：安全状态、扣分依据、申诉复核与头盔自查。">
+<style>
+/* ─────────────────────────────────────────────────────────────
+   BRAND TOKENS · 只有一个地方写颜色
+   ───────────────────────────────────────────────────────────── */
+:root{
+  --bg:oklch(0.17 0.018 200);
+  --surface:oklch(0.21 0.02 200);
+  --fg:oklch(0.94 0.006 180);
+  --muted:oklch(0.68 0.018 185);
+  --border:oklch(0.94 0.006 180 / .14);
+  --accent:oklch(0.81 0.085 180);
+
+  --paper:oklch(0.96 0.006 90);
+  --paper-2:oklch(0.925 0.008 90);
+  --paper-3:oklch(0.89 0.009 90);
+  --ink:oklch(0.27 0.012 190);
+  --ink-2:oklch(0.38 0.016 190);
+  --ink-muted:oklch(0.47 0.012 190);
+  --line:oklch(0.27 0.012 190 / .12);
+  --line-strong:oklch(0.27 0.012 190 / .22);
+  --accent-ink:oklch(0.42 0.055 185);
+  --accent-pale:oklch(0.92 0.025 180);
+  --risk:oklch(0.49 0.115 28);
+  --risk-pale:oklch(0.92 0.035 28);
+  --warn:oklch(0.66 0.115 75);
+  --warn-pale:oklch(0.94 0.045 78);
+  --success:oklch(0.58 0.08 155);
+  --success-pale:oklch(0.93 0.03 155);
+  --low:oklch(0.62 0.01 190);
+  --low-pale:oklch(0.91 0.006 190);
+
+  --font:"PingFang SC","Microsoft YaHei","Noto Sans SC","Source Han Sans SC",system-ui,sans-serif;
+  --font-display:"PingFang SC","Microsoft YaHei","Noto Sans SC","Source Han Sans SC",system-ui,sans-serif;
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono",ui-monospace,monospace;
+  --r-lg:26px;
+  --r-md:18px;
+  --r-sm:12px;
+  --ease:cubic-bezier(.22,.61,.36,1);
+  --ease-out:cubic-bezier(.16,1,.3,1);
+  --phone-w:390px;
+  --phone-h:780px;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;min-height:100dvh;background:var(--bg);color:var(--fg);
+  font-family:var(--font);font-size:15px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;opacity:.46;
+  background-image:
+    linear-gradient(var(--border) 1px,transparent 1px),
+    linear-gradient(90deg,var(--border) 1px,transparent 1px);
+  background-size:72px 72px;
+  mask-image:linear-gradient(to bottom,var(--bg),transparent 76%);
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+a{color:inherit;text-decoration:none}
+p,h1,h2,h3,h4{margin:0}
+p{text-wrap:pretty}
+h1,h2,h3{text-wrap:balance;font-family:var(--font-display)}
+ul,ol{margin:0;padding:0;list-style:none}
+svg{display:block;max-width:100%}
+::selection{background:var(--accent);color:var(--bg)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.phone-screen :focus-visible{outline-color:var(--accent-ink)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+[hidden]{display:none!important}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* ─────────────────────────────────────────────────────────────
+   PRESENTATION STAGE
+   ───────────────────────────────────────────────────────────── */
+.stage{
+  position:relative;z-index:1;width:min(1020px,100%);min-height:100dvh;
+  margin:0 auto;padding:40px 28px;
+  display:grid;grid-template-columns:minmax(260px,1fr) auto;
+  align-items:center;gap:clamp(44px,7vw,96px);
+}
+.brand{display:flex;align-items:center;gap:12px;color:var(--fg)}
+.brand-mark{
+  width:42px;height:42px;border:1px solid var(--border);border-radius:50%;
+  display:grid;place-items:center;color:var(--accent);flex:0 0 auto;
+}
+.brand-mark svg{width:23px;height:23px}
+.brand-name{font-size:15px;font-weight:650;letter-spacing:.01em;line-height:1.2}
+.brand-sub{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--muted);margin-top:4px}
+.stage-copy{margin-top:58px;max-width:330px}
+.stage-eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--accent);text-transform:uppercase}
+.stage-copy h1{
+  margin-top:18px;font-size:clamp(42px,5.4vw,68px);line-height:1.03;
+  letter-spacing:-.065em;font-weight:650;
+}
+.stage-copy h1 span{display:block;color:var(--muted)}
+.stage-lead{margin-top:22px;font-size:16px;line-height:1.8;color:var(--muted);max-width:30ch}
+.stage-nav{margin-top:44px;border-top:1px solid var(--border)}
+.stage-nav button{
+  width:100%;min-height:50px;display:grid;grid-template-columns:32px 1fr auto;
+  align-items:center;gap:12px;text-align:left;color:var(--muted);
+  border-bottom:1px solid var(--border);transition:color .18s var(--ease),padding .18s var(--ease);
+}
+.stage-nav button:hover{color:var(--fg);padding-left:5px}
+.stage-nav button.is-active{color:var(--fg);padding-left:8px;box-shadow:inset 2px 0 0 var(--accent)}
+.stage-nav .n{font-family:var(--mono);font-size:11px;letter-spacing:.06em}
+.stage-nav .t{font-size:13.5px;font-weight:550}
+.stage-nav .a{font-family:var(--mono);font-size:13px;opacity:.7}
+.stage-nav button.is-active .n,
+.stage-nav button.is-active .a{color:var(--accent);opacity:1}
+.stage-meta{
+  margin-top:30px;padding-top:18px;border-top:1px solid var(--border);
+  display:grid;grid-template-columns:1fr 1fr;gap:18px;
+}
+.stage-meta dt{font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.stage-meta dd{margin:6px 0 0;font-family:var(--mono);font-size:17px;color:var(--fg)}
+.stage-meta dd small{font-family:var(--font);font-size:11px;color:var(--muted);margin-left:3px}
+.phone-wrap{display:flex;flex-direction:column;align-items:center;gap:15px}
+.phone-caption{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:11px;letter-spacing:.05em;color:var(--muted)}
+.phone-caption b{font-weight:400;color:var(--fg)}
+.phone-caption i{width:5px;height:5px;border-radius:50%;background:var(--accent);font-style:normal}
+
+/* phone shell */
+.phone{
+  position:relative;width:var(--phone-w);height:var(--phone-h);padding:8px;flex:0 0 auto;
+  background:oklch(0.12 0.014 200);border:1px solid oklch(0.94 0.006 180 / .2);
+  border-radius:50px;box-shadow:0 40px 110px oklch(0.06 0.02 200 / .55),inset 0 0 0 1px oklch(0.94 0.006 180 / .06);
+}
+.phone::before{
+  content:"";position:absolute;z-index:20;top:16px;left:50%;transform:translateX(-50%);
+  width:92px;height:23px;border-radius:99px;background:oklch(0.1 0.012 200);
+}
+.phone-screen{
+  position:relative;height:100%;display:flex;flex-direction:column;overflow:hidden;
+  border-radius:42px;background:var(--paper);color:var(--ink);
+  border:1px solid oklch(0.94 0.006 180 / .08);
+  --surface:oklch(0.985 0.004 90);--muted:var(--ink-muted);--border:var(--line);
+}
+.statusbar{
+  height:30px;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;
+  padding:9px 21px 0;font-family:var(--mono);font-size:10.5px;color:var(--ink-2);position:relative;z-index:3;
+}
+.statusbar .sig{display:flex;align-items:center;gap:6px}
+.statusbar .bars{display:flex;align-items:flex-end;gap:2px;height:8px}
+.statusbar .bars i{display:block;width:2px;background:currentColor}
+.statusbar .bars i:nth-child(1){height:3px}.statusbar .bars i:nth-child(2){height:5px}.statusbar .bars i:nth-child(3){height:7px}
+.statusbar .battery{width:15px;height:8px;border:1px solid currentColor;border-radius:2px;position:relative}
+.statusbar .battery::after{content:"";position:absolute;inset:1px;right:4px;background:currentColor;border-radius:0}
+.phone-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;position:relative}
+.phone-body::-webkit-scrollbar{display:none}
+.phone-body.no-tabs{padding-bottom:22px}
+.screen{padding:10px 18px 26px;animation:screenIn .22s var(--ease) both}
+@keyframes screenIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* top */
+.app-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 0 13px}
+.kicker{font-family:var(--mono);font-size:11.5px;letter-spacing:.08em;color:var(--ink-muted);text-transform:uppercase}
+.app-head h2{margin-top:5px;font-size:23px;line-height:1.16;letter-spacing:-.045em;font-weight:650}
+.app-head .sub{margin-top:5px;font-size:12.5px;color:var(--ink-muted)}
+.avatar{
+  width:44px;height:44px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;
+  background:var(--ink);color:var(--paper);font-size:14px;font-weight:600;
+  border:1px solid var(--line-strong);transition:background .18s var(--ease),transform .18s var(--ease);
+}
+.avatar:hover{background:var(--accent-ink);transform:translateY(-1px)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:13px;color:var(--ink-muted)}
+.back:hover{color:var(--ink)}
+.back svg{width:17px;height:17px}
+.head-row{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding-bottom:13px}
+.head-row h2{font-size:24px;line-height:1.12;letter-spacing:-.045em}
+.head-row .date{font-family:var(--mono);font-size:11.5px;color:var(--ink-muted);white-space:nowrap}
+
+/* offline */
+.offline{
+  display:flex;align-items:center;gap:8px;margin:0 -18px 10px;padding:9px 18px;
+  background:var(--warn-pale);border-bottom:1px solid oklch(0.66 0.115 75 / .25);
+  color:oklch(0.39 0.085 68);font-size:12px;line-height:1.4;
+}
+.offline i{width:7px;height:7px;border-radius:50%;background:var(--warn);flex:0 0 auto}
+
+/* hero card */
+.score-card{
+  --status:var(--accent);
+  position:relative;overflow:hidden;border-radius:var(--r-lg);padding:20px 20px 18px;
+  background:var(--ink);color:var(--paper);
+  box-shadow:0 18px 44px oklch(0.27 0.012 190 / .19);
+  animation:cardIn .4s var(--ease-out) both;
+}
+.score-card::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--status);z-index:2}
+.score-card::after{
+  content:"";position:absolute;right:-38px;bottom:-52px;width:190px;height:190px;
+  border:1px solid oklch(0.96 0.006 90 / .1);border-radius:50%;pointer-events:none;
+}
+.score-card.is-risk{--status:var(--risk);border:1px solid oklch(0.49 0.115 28 / .38)}
+.score-card.is-warn{--status:var(--warn)}
+.score-card.is-good{--status:var(--success)}
+.score-card.is-low{--status:var(--low);background:var(--low-pale);color:var(--ink);box-shadow:none;border:1px solid var(--line-strong)}
+.score-card.is-low .score-label,.score-card.is-low .score-meta{color:var(--ink-muted);opacity:1}
+.score-card.is-low .level-pill{background:var(--paper);border-color:var(--line-strong);color:var(--ink-2)}
+.score-card.is-low .score-rule{background:var(--paper-3)}
+.score-card.is-low .score-rule i{background:var(--low)}
+@keyframes cardIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.score-top{display:flex;align-items:center;justify-content:space-between;gap:10px;position:relative;z-index:1}
+.score-label{font-family:var(--mono);font-size:11.5px;letter-spacing:.07em;opacity:.76}
+.level-pill{
+  display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:0 10px;border-radius:99px;
+  background:oklch(0.96 0.006 90 / .12);border:1px solid oklch(0.96 0.006 90 / .2);
+  color:var(--paper);font-size:11.5px;font-weight:600;letter-spacing:.02em;
+}
+.level-pill i{width:6px;height:6px;border-radius:50%;background:var(--status,currentColor)}
+.score-main{display:flex;align-items:flex-end;gap:7px;margin-top:17px;position:relative;z-index:1}
+.score-num{font-family:var(--mono);font-size:84px;line-height:.82;letter-spacing:-.1em;font-variant-numeric:tabular-nums}
+.score-unit{font-family:var(--mono);font-size:14px;opacity:.55;padding-bottom:7px}
+.score-note{position:relative;z-index:1;margin-top:20px;font-size:16px;line-height:1.55;font-weight:550;letter-spacing:-.01em;max-width:26ch}
+.score-meta{position:relative;z-index:1;margin-top:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-family:var(--mono);font-size:11.5px;opacity:.72}
+.score-rule{position:relative;z-index:1;height:3px;margin-top:16px;background:oklch(0.96 0.006 90 / .14);border-radius:99px;overflow:hidden}
+.score-rule i{display:block;height:100%;border-radius:inherit;background:var(--paper);transform-origin:left;transform:scaleX(var(--p,0));animation:barIn .9s .15s var(--ease-out) both}
+@keyframes barIn{from{transform:scaleX(0)}to{transform:scaleX(var(--p,0))}}
+
+/* quick dimensions */
+.section-card{margin-top:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:14px}
+.section-card.plain{background:transparent;border:0;padding:0}
+.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
+.section-head h3{font-size:14.5px;letter-spacing:-.02em}
+.section-head span{font-family:var(--mono);font-size:11.5px;color:var(--ink-muted);white-space:nowrap}
+.dim-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 16px}
+.dim-mini{min-width:0}
+.dim-mini-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.dim-mini-top span{font-size:12.5px;color:var(--ink-muted)}
+.dim-mini-top b{font-family:var(--mono);font-size:13.5px;font-weight:500;color:var(--ink)}
+.dim-mini-top b small{font-size:11px;color:var(--ink-muted);font-weight:400}
+.bar{height:5px;margin-top:7px;border-radius:99px;background:var(--paper-2);overflow:hidden}
+.bar i{display:block;height:100%;width:100%;border-radius:inherit;background:var(--bar,var(--accent-ink));transform-origin:left;transform:scaleX(var(--p,0));animation:barIn .8s var(--delay,0ms) var(--ease-out) both}
+
+/* actions */
+.action-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+.text-action{
+  min-height:44px;display:inline-flex;align-items:center;gap:6px;
+  font-size:13.5px;font-weight:600;color:var(--ink);
+}
+.text-action:hover{color:var(--accent-ink)}
+.text-action svg{width:16px;height:16px;transition:transform .18s var(--ease)}
+.text-action:hover svg{transform:translateX(2px)}
+.text-action.accent{color:var(--accent-ink)}
+.appeal-line{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;
+  min-height:44px;margin-top:3px;padding:0 2px;text-align:left;font-size:13px;color:var(--ink-muted);
+}
+.appeal-line b{color:var(--ink);font-weight:550}
+.appeal-line svg{width:15px;height:15px;flex:0 0 auto}
+.appeal-line:hover b{text-decoration:underline;text-underline-offset:3px}
+
+/* tabs */
+.tabbar{
+  flex:0 0 auto;display:grid;grid-template-columns:repeat(4,1fr);
+  min-height:68px;padding:5px 12px calc(5px + env(safe-area-inset-bottom));
+  background:oklch(0.96 0.006 90 / .96);border-top:1px solid var(--line);
+  backdrop-filter:blur(16px);position:relative;z-index:8;
+}
+.tabbar button{
+  min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  border-radius:12px;color:var(--ink-muted);font-size:11.5px;letter-spacing:.01em;
+  transition:background .18s var(--ease),color .18s var(--ease);
+}
+.tabbar button:hover{background:var(--paper-2);color:var(--ink)}
+.tabbar button.is-active{color:var(--accent-ink)}
+.tabbar button.is-active svg{stroke-width:1.9}
+.tabbar svg{width:19px;height:19px}
+
+/* login */
+.login{padding:14px 22px 26px;display:flex;flex-direction:column;min-height:100%}
+.login-brand{display:flex;align-items:center;gap:11px;color:var(--ink)}
+.login-brand .mark{
+  width:44px;height:44px;border-radius:50%;border:1px solid var(--line-strong);
+  display:grid;place-items:center;color:var(--accent-ink);background:var(--surface);
+}
+.login-brand .mark svg{width:23px;height:23px}
+.login-brand b{display:block;font-size:14px;letter-spacing:.01em}
+.login-brand span{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:var(--ink-muted);margin-top:3px}
+.login h2{margin-top:54px;font-size:36px;line-height:1.08;letter-spacing:-.06em}
+.login .lead{margin-top:13px;font-size:14px;line-height:1.7;color:var(--ink-muted);max-width:26ch}
+.login-form{margin-top:32px;display:flex;flex-direction:column;gap:15px}
+.field{display:flex;flex-direction:column;gap:7px}
+.field label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:550;color:var(--ink-2)}
+.field label span{font-family:var(--mono);font-size:11px;font-weight:400;color:var(--ink-muted)}
+.field input,.field select,.field textarea{
+  width:100%;min-height:50px;padding:0 14px;border:1px solid var(--line-strong);border-radius:13px;
+  background:var(--surface);color:var(--ink);font-size:15px;outline:none;
+  transition:border-color .18s var(--ease),box-shadow .18s var(--ease),background .18s var(--ease);
+}
+.field textarea{min-height:104px;padding:12px 14px;resize:none;line-height:1.6}
+.field input:hover,.field select:hover,.field textarea:hover{border-color:var(--ink-muted)}
+.field input:focus,.field select:focus,.field textarea:focus{
+  border-color:var(--accent-ink);background:var(--paper);
+  box-shadow:0 0 0 3px oklch(0.81 0.085 180 / .22);
+}
+.field input[aria-invalid="true"],.field select[aria-invalid="true"]{border-color:var(--risk);box-shadow:0 0 0 3px oklch(0.49 0.115 28 / .12)}
+.form-error{font-size:12px;line-height:1.5;color:var(--risk);margin-top:-3px}
+.form-hint{font-size:12px;line-height:1.55;color:var(--ink-muted)}
+.login-note{margin-top:auto;padding-top:22px;font-size:11.5px;line-height:1.65;color:var(--ink-muted)}
+.login-note b{color:var(--ink-2)}
+
+/* buttons */
+.btn{
+  width:100%;min-height:50px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  border-radius:14px;font-size:15px;font-weight:600;letter-spacing:.005em;
+  transition:background .18s var(--ease),color .18s var(--ease),border-color .18s var(--ease),transform .08s var(--ease);
+}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:var(--ink);color:var(--paper);border:1px solid var(--ink)}
+.btn-primary:hover{background:var(--accent-ink);border-color:var(--accent-ink);color:var(--paper)}
+.btn-secondary{background:transparent;color:var(--ink);border:1px solid var(--line-strong)}
+.btn-secondary:hover{background:var(--paper-2);border-color:var(--ink)}
+.btn:disabled{opacity:.48;cursor:not-allowed;transform:none}
+.btn-sm{min-height:44px;font-size:13.5px;border-radius:12px}
+.link-button{min-height:44px;padding:0 4px;font-size:12px;color:var(--ink-muted);text-decoration:underline;text-underline-offset:3px}
+.link-button:hover{color:var(--ink)}
+
+/* gauge */
+.gauge-card{
+  position:relative;margin-top:2px;padding:16px 18px 8px;border-radius:24px;
+  background:var(--ink);color:var(--paper);overflow:hidden;
+  animation:cardIn .4s var(--ease-out) both;
+}
+.gauge-card::after{
+  content:"";position:absolute;left:50%;bottom:-118px;width:320px;height:320px;transform:translateX(-50%);
+  border:1px solid oklch(0.96 0.006 90 / .08);border-radius:50%;pointer-events:none;
+}
+.gauge-wrap{position:relative;width:100%;max-width:260px;margin:0 auto;z-index:1}
+.gauge{width:100%;height:auto;overflow:visible}
+.gauge-track{fill:none;stroke:oklch(0.96 0.006 90 / .14);stroke-width:12;stroke-linecap:round}
+.gauge-fill{
+  fill:none;stroke:var(--accent);stroke-width:12;stroke-linecap:round;
+  stroke-dasharray:100;stroke-dashoffset:100;
+  animation:gaugeIn 1s .12s var(--ease-out) forwards;
+}
+@keyframes gaugeIn{to{stroke-dashoffset:var(--off,50)}}
+.gauge-score{font-family:var(--mono);font-size:55px;fill:var(--paper);letter-spacing:-.08em}
+.gauge-level{font-size:13px;fill:oklch(0.96 0.006 90 / .7);letter-spacing:.02em}
+.gauge-minmax{display:flex;justify-content:space-between;padding:0 8px;margin-top:-3px;font-family:var(--mono);font-size:11px;opacity:.62}
+.detail-meta{display:flex;justify-content:space-between;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid oklch(0.96 0.006 90 / .14);font-family:var(--mono);font-size:11.5px;opacity:.72}
+
+/* dimension details */
+.dim-list{margin-top:12px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:4px 16px}
+.dim-row{padding:13px 0;border-bottom:1px solid var(--line)}
+.dim-row:last-child{border-bottom:0}
+.dim-row-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.dim-row-top .name{font-size:13.5px;font-weight:600;color:var(--ink)}
+.dim-row-top .val{font-family:var(--mono);font-size:14px;color:var(--ink)}
+.dim-row-top .val small{font-size:11px;color:var(--ink-muted);font-weight:400}
+.dim-row .bar{height:6px;margin-top:8px}
+.dim-row .note{margin-top:6px;font-size:11px;line-height:1.5;color:var(--ink-muted)}
+
+/* deduction */
+.block-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:22px 0 9px}
+.block-head h3{font-size:16px;letter-spacing:-.03em}
+.block-head span{font-family:var(--mono);font-size:11.5px;color:var(--ink-muted);white-space:nowrap}
+.deduct-group{border-top:1px solid var(--line-strong)}
+.deduct-group:last-child{border-bottom:1px solid var(--line-strong)}
+.deduct-group summary{
+  min-height:50px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  cursor:pointer;list-style:none;user-select:none;
+}
+.deduct-group summary::-webkit-details-marker{display:none}
+.deduct-group summary .g-name{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600}
+.deduct-group summary .g-name svg{width:14px;height:14px;color:var(--ink-muted);transition:transform .2s var(--ease)}
+.deduct-group[open] summary .g-name svg{transform:rotate(90deg)}
+.deduct-group summary .g-score{font-family:var(--mono);font-size:12px;color:var(--ink-muted)}
+.deduct-group summary .g-score b{color:var(--ink);font-weight:500}
+.deduct-rows{padding:0 0 6px 22px}
+.deduct-item{
+  width:100%;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  text-align:left;border-top:1px solid var(--line);font-size:13px;color:var(--ink-2);
+}
+.deduct-item:hover{color:var(--ink)}
+.deduct-item b{font-family:var(--mono);font-size:12.5px;color:var(--risk);font-weight:500;white-space:nowrap}
+.deduct-item.is-hint b{color:var(--low)}
+.deduct-item .caret{width:13px;height:13px;color:var(--ink-muted);margin-left:auto;flex:0 0 auto;transition:transform .2s var(--ease)}
+.deduct-item[aria-expanded="true"] .caret{transform:rotate(180deg)}
+.event-detail{margin:0 0 8px 0;padding:11px 12px;border-radius:11px;background:var(--paper-2);font-size:12px;line-height:1.65;color:var(--ink-2)}
+.event-detail .mono{display:block;margin-bottom:3px;font-size:11px;color:var(--ink-muted)}
+.event-detail b{font-weight:600;color:var(--ink)}
+.empty-inline{padding:18px 4px 20px;font-size:12.5px;line-height:1.65;color:var(--ink-muted)}
+
+/* suggestions */
+.suggest-card{margin-top:20px;padding:17px;border-radius:20px;background:var(--ink);color:var(--paper)}
+.suggest-card h3{font-size:16px;letter-spacing:-.03em}
+.suggest-card .sub{margin-top:4px;font-size:11px;color:oklch(0.96 0.006 90 / .62)}
+.suggest-list{margin-top:13px;display:flex;flex-direction:column;gap:12px}
+.suggest-list li{display:grid;grid-template-columns:24px 1fr;gap:10px;font-size:13px;line-height:1.6}
+.suggest-list .idx{font-family:var(--mono);font-size:10.5px;color:var(--accent);padding-top:2px}
+.appeal-cta{margin-top:14px;padding:15px 16px;border:1px solid var(--line-strong);border-radius:18px;background:var(--surface)}
+.appeal-cta p{font-size:12.5px;line-height:1.6;color:var(--ink-muted)}
+.appeal-cta b{color:var(--ink)}
+.appeal-cta .btn{margin-top:11px}
+
+/* appeal */
+.notice{
+  display:flex;gap:10px;padding:13px 14px;border-radius:16px;background:var(--accent-pale);
+  color:var(--ink-2);font-size:12.5px;line-height:1.6;
+}
+.notice svg{width:18px;height:18px;flex:0 0 auto;color:var(--accent-ink);margin-top:1px}
+.notice b{color:var(--ink)}
+.form-block{margin-top:18px}
+.step-label{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12.5px;font-weight:600;color:var(--ink)}
+.step-label i{
+  width:21px;height:21px;display:grid;place-items:center;border-radius:50%;
+  background:var(--ink);color:var(--paper);font-family:var(--mono);font-size:10px;font-style:normal;
+}
+.reason-list{display:flex;flex-direction:column;gap:8px}
+.reason{
+  width:100%;min-height:52px;display:grid;grid-template-columns:20px 1fr;align-items:center;gap:11px;
+  padding:8px 13px;border:1px solid var(--line-strong);border-radius:13px;background:var(--surface);
+  text-align:left;transition:border-color .18s var(--ease),background .18s var(--ease);
+}
+.reason:hover{border-color:var(--ink-muted);background:var(--paper-2)}
+.reason .dot{width:16px;height:16px;border-radius:50%;border:1px solid var(--ink-muted);position:relative}
+.reason.is-on{border-color:var(--accent-ink);background:var(--accent-pale)}
+.reason.is-on .dot{border-color:var(--accent-ink)}
+.reason.is-on .dot::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--accent-ink)}
+.reason > span:last-child{display:block;min-width:0}
+.reason b{display:block;font-size:13px;font-weight:600}
+.reason > span:last-child > span{display:block;margin-top:2px;font-size:11.5px;color:var(--ink-muted)}
+.textarea-wrap{position:relative}
+.counter{position:absolute;right:12px;bottom:9px;font-family:var(--mono);font-size:11px;color:var(--ink-muted);pointer-events:none}
+.success{
+  display:flex;gap:9px;margin-top:14px;padding:12px 13px;border-radius:14px;background:var(--success-pale);
+  color:oklch(0.34 0.055 155);font-size:12.5px;line-height:1.55;
+}
+.success svg{width:18px;height:18px;flex:0 0 auto}
+.appeal-list{margin-top:24px}
+.appeal-item{padding:14px 0;border-top:1px solid var(--line)}
+.appeal-item:last-child{border-bottom:1px solid var(--line)}
+.appeal-item-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.appeal-item-top b{font-size:13px;font-weight:600}
+.appeal-item p{margin-top:4px;font-size:12px;line-height:1.55;color:var(--ink-muted)}
+.status-pill{
+  display:inline-flex;align-items:center;min-height:24px;padding:0 8px;border-radius:99px;
+  font-size:11px;font-weight:600;white-space:nowrap;
+}
+.status-pill.pending{background:var(--warn-pale);color:oklch(0.39 0.085 68)}
+.status-pill.approved{background:var(--success-pale);color:oklch(0.34 0.055 155)}
+.status-pill.rejected{background:var(--risk-pale);color:oklch(0.39 0.1 28)}
+.resolution{margin-top:8px;padding:9px 10px;border-radius:9px;background:var(--paper-2);font-size:11.5px;line-height:1.55;color:var(--ink-2)}
+
+/* helmet */
+.helmet-hero{margin-top:6px;padding:24px 20px 20px;border-radius:24px;background:var(--ink);color:var(--paper);text-align:center}
+.helmet-ring{
+  --ring:42.8%;width:190px;height:190px;margin:0 auto;border-radius:50%;position:relative;
+  background:conic-gradient(var(--accent) var(--ring),oklch(0.96 0.006 90 / .12) 0);
+  display:grid;place-items:center;animation:ringIn .9s var(--ease-out) both;
+}
+@keyframes ringIn{from{opacity:0;transform:scale(.9) rotate(-12deg)}to{opacity:1;transform:none}}
+.helmet-ring::before{content:"";position:absolute;inset:13px;border-radius:50%;background:var(--ink)}
+.helmet-center{position:relative;z-index:1}
+.helmet-center b{display:block;font-family:var(--mono);font-size:64px;line-height:.9;letter-spacing:-.08em}
+.helmet-center b small{font-size:15px;letter-spacing:0;margin-left:4px;opacity:.65}
+.helmet-center span{display:block;margin-top:8px;font-size:11.5px;opacity:.68}
+.helmet-hero h3{margin-top:18px;font-size:20px;letter-spacing:-.03em}
+.helmet-hero p{margin:8px auto 0;max-width:27ch;font-size:12.5px;line-height:1.6;color:oklch(0.96 0.006 90 / .7)}
+.helmet-btn{margin-top:16px;background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.helmet-btn:hover{background:var(--paper);border-color:var(--paper);color:var(--bg)}
+.helmet-btn.is-done{background:oklch(0.96 0.006 90 / .12);border-color:oklch(0.96 0.006 90 / .2);color:var(--paper)}
+.streak-track{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:16px}
+.streak-track span{height:5px;border-radius:99px;background:oklch(0.96 0.006 90 / .16)}
+.streak-track span.on{background:var(--accent)}
+.streak-label{display:flex;justify-content:space-between;margin-top:7px;font-family:var(--mono);font-size:10.5px;opacity:.62}
+.disclaimer{margin-top:14px;padding:14px 15px;border:1px solid var(--line-strong);border-radius:16px;font-size:12px;line-height:1.65;color:var(--ink-muted);background:var(--surface)}
+.disclaimer b{color:var(--ink)}
+.safety-note{margin-top:10px;padding:0 4px;font-size:12px;line-height:1.7;color:var(--ink-muted)}
+.safety-note b{color:var(--ink-2)}
+
+/* states */
+.skeleton{padding:20px 18px}
+.sk{background:var(--paper-2);border-radius:12px;position:relative;overflow:hidden}
+.sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,oklch(0.96 0.006 90 / .7),transparent);animation:shimmer 1.35s infinite}
+@keyframes shimmer{to{transform:translateX(100%)}}
+.sk.kicker{width:92px;height:11px}.sk.title{width:64%;height:28px;margin-top:10px}.sk.big{height:236px;margin-top:20px;border-radius:24px}
+.sk.line{height:52px;margin-top:12px}.sk.half{width:65%;height:12px;margin-top:16px}
+.state-card{margin-top:60px;padding:28px 22px;border:1px solid var(--line-strong);border-radius:24px;background:var(--surface);text-align:center}
+.state-icon{width:54px;height:54px;margin:0 auto;border-radius:50%;display:grid;place-items:center;background:var(--paper-2);color:var(--ink-2)}
+.state-icon svg{width:25px;height:25px}
+.state-card h2{margin-top:16px;font-size:22px;letter-spacing:-.04em}
+.state-card p{margin:8px auto 0;max-width:25ch;font-size:12.5px;line-height:1.65;color:var(--ink-muted)}
+.state-card .btn{max-width:220px;margin:18px auto 0}
+
+/* toast */
+.toast{
+  position:absolute;z-index:30;left:18px;right:18px;bottom:86px;padding:12px 14px;
+  border-radius:13px;background:var(--ink);color:var(--paper);font-size:12.5px;line-height:1.5;
+  box-shadow:0 16px 34px oklch(0.12 0.02 200 / .24);
+  animation:toastIn .22s var(--ease-out) both;
+}
+@keyframes toastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* responsive */
+@media (max-width:900px){
+  body{background:var(--paper)}
+  body::before{display:none}
+  .stage{display:block;width:100%;min-height:100dvh;padding:0}
+  .stage-intro{display:none}
+  .phone-wrap{display:block}
+  .phone-caption{display:none}
+  .phone{width:100%;height:100dvh;padding:0;border:0;border-radius:0;box-shadow:none;background:var(--paper)}
+  .phone::before{display:none}
+  .phone-screen{height:100%;border:0;border-radius:0}
+  .statusbar{padding-top:calc(7px + env(safe-area-inset-top))}
+  .screen{padding-left:20px;padding-right:20px}
+  .tabbar{padding-bottom:calc(5px + env(safe-area-inset-bottom))}
+}
+@media (max-width:420px){
+  .score-num{font-size:78px}
+  .login h2{font-size:33px}
+  .dim-grid{gap:12px 12px}
+  .score-card{padding:19px 18px 17px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-delay:0ms!important;transition-duration:.001ms!important}
+  .bar i,.score-rule i{transform:scaleX(var(--p,0))!important}
+  .gauge-fill{stroke-dashoffset:var(--off,50)!important}
+}
+@media print{
+  body{background:var(--paper);color:var(--ink)}
+  .stage-intro,.phone-caption,.tabbar{display:none!important}
+  .stage{display:block;padding:0}
+  .phone{width:390px;height:auto;box-shadow:none;border:0;padding:0}
+  .phone-screen{border:0}
+  .phone-body{overflow:visible}
+}
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="stage-intro" aria-label="骑手端界面索引">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 16.5a7 7 0 1 1 14 0"/><path d="M8.5 16.5a3.5 3.5 0 0 1 7 0"/><path d="M12 16.5 15 8"/><circle cx="12" cy="16.5" r="1.4" fill="currentColor" stroke="none"/>
+        </svg>
+      </span>
+      <div><div class="brand-name">安骑链 SafeRide</div><div class="brand-sub">RIDER / 2026.11.30</div></div>
+    </div>
+    <div class="stage-copy">
+      <p class="stage-eyebrow">我的安全状态</p>
+      <h1>先给结论，<span>再给依据。</span></h1>
+      <p class="stage-lead">每一分都能追到一条事件；觉得判错了，可以申诉复核。状态只给你自己看。</p>
+    </div>
+    <nav class="stage-nav" aria-label="骑手端界面">
+      <button type="button" data-screen="login"><span class="n">R1</span><span class="t">登录</span><span class="a">→</span></button>
+      <button type="button" data-screen="home" class="is-active"><span class="n">R2</span><span class="t">首页安全卡</span><span class="a">→</span></button>
+      <button type="button" data-screen="detail"><span class="n">R3</span><span class="t">安全状态详情</span><span class="a">→</span></button>
+      <button type="button" data-screen="appeal"><span class="n">R4</span><span class="t">申诉复核</span><span class="a">→</span></button>
+      <button type="button" data-screen="helmet"><span class="n">R5</span><span class="t">头盔自查</span><span class="a">→</span></button>
+    </nav>
+    <dl class="stage-meta">
+      <div><dt>当前样本</dt><dd id="metaRider">王*<small>· 中心城</small></dd></div>
+      <div><dt>安全分</dt><dd id="metaScore">50<small>/ 100</small></dd></div>
+      <div><dt>数据日期</dt><dd>11-30</dd></div>
+      <div><dt>头盔自查</dt><dd id="metaHelmet">3<small>天</small></dd></div>
+    </dl>
+  </aside>
+
+  <div class="phone-wrap">
+    <div class="phone" data-od-id="rider-phone">
+      <div class="phone-screen" id="phoneScreen">
+        <div class="statusbar" aria-hidden="true">
+          <span>9:41</span>
+          <span class="sig"><span class="bars"><i></i><i></i><i></i></span><span class="battery"></span></span>
+        </div>
+        <div class="phone-body" id="phoneBody" role="main" aria-label="骑手端应用"></div>
+      </div>
+    </div>
+    <div class="phone-caption"><i aria-hidden="true"></i><b id="screenCode">R2</b><span id="screenName">首页安全卡</span><span>· 390 × 780</span></div>
+  </div>
+</div>
+
+<noscript>
+  <p style="padding:24px;color:oklch(0.96 0.006 90);font-family:sans-serif">需要启用 JavaScript 才能查看可交互原型。</p>
+</noscript>
+
+<script>
+(() => {
+  'use strict';
+
+  const STATIONS = { center:'XX站·中心城', high:'XX站·高新' };
+  const LEVEL_CLASS = {
+    '优秀':'good','良好':'good','注意':'warn','高风险':'risk','样本不足':'low'
+  };
+
+  const RIDERS = {
+    r_wang:{
+      id:'r_wang', name:'王*', station:'center', score:50, level:'高风险',
+      note:'建议约谈、调整排班或培训', date:'2026-11-30', eventCount:7,
+      dims:{behavior:20,fatigue:10,trend:10,stability:10},
+      dimNotes:{behavior:'单日扣分封顶 20',fatigue:'单次最长 3.6 小时',trend:'近 7 天事件 91 → 99',stability:'记录完整'},
+      suggestions:[
+        '这周急刹 7 次，多是被加塞时贴太近，提前 2 秒松油门能省一半。',
+        '连续骑行 3.6 小时，午高峰后记得休息 15 分钟。',
+        '夜班 3 次，回程别抄近路走人行道。'
+      ]
+    },
+    r_chen:{ id:'r_chen',name:'陈*',station:'high',score:93,level:'优秀',note:'保持得很好，注意休息',date:'2026-11-30',eventCount:1,
+      dims:{behavior:38,fatigue:30,trend:15,stability:10},dimNotes:{behavior:'本周无新增扣分',fatigue:'日累计 7.2 小时',trend:'事件数平稳',stability:'记录完整'},
+      suggestions:['保持当前节奏，连续骑行 2 小时就休息 10 分钟。','夜班回程尽量走照明更好的主路。','出发前花 3 秒确认头盔系带。'] },
+    r_liu:{ id:'r_liu',name:'刘*',station:'center',score:88,level:'优秀',note:'保持得很好，注意休息',date:'2026-11-30',eventCount:2,
+      dims:{behavior:38,fatigue:30,trend:10,stability:10},dimNotes:{behavior:'本周无新增扣分',fatigue:'日累计 8.1 小时',trend:'近 7 天事件 12 → 12',stability:'记录完整'},
+      suggestions:['保持当前节奏，连续骑行 2 小时就休息 10 分钟。','午高峰后补水，别把休息留在收工后。','出发前花 3 秒确认头盔系带。'] },
+    r_sun:{ id:'r_sun',name:'孙*',station:'high',score:83,level:'样本不足',note:'样本不足，多骑几天再来看看',date:'2026-11-30',eventCount:0,
+      dims:{behavior:38,fatigue:30,trend:10,stability:5},dimNotes:{behavior:'本周无新增扣分',fatigue:'日累计 6.8 小时',trend:'记录天数不足',stability:'仅 3 天有效记录'},
+      suggestions:['再多骑几天，样本够了再看趋势。','当前先保持出发前头盔自查。','有异常事件可以在详情里查看。'] },
+    r_xu:{ id:'r_xu',name:'徐*',station:'high',score:77,level:'良好',note:'整体平稳，注意别赶时间',date:'2026-11-30',eventCount:3,
+      dims:{behavior:34,fatigue:25,trend:10,stability:8},dimNotes:{behavior:'急刹 3 次',fatigue:'日累计 9.0 小时',trend:'与上周持平',stability:'有 1 天记录缺口'},
+      suggestions:['跟车距离再拉开 1 秒，急刹会明显少。','午后连续骑行超过 3 小时，记得休息。','保持头盔自查，别漏掉夜班。'] },
+    r_zhao:{ id:'r_zhao',name:'赵*',station:'center',score:66,level:'注意',note:'建议减少急刹，保持车距',date:'2026-11-30',eventCount:5,
+      dims:{behavior:34,fatigue:17,trend:10,stability:5},dimNotes:{behavior:'急刹 3 次',fatigue:'日累计 10.2 小时',trend:'与上周持平',stability:'有 2 天记录缺口'},
+      suggestions:['急刹集中在午高峰，提前 2 秒松油门。','日累计超过 10 小时，建议午后再休一次。','夜班回程避开施工路段。'] }
+  };
+
+  const DEDUCTS = {
+    behavior:{ label:'行为安全',score:20,max:40,note:'单日扣分上限 20',rows:[
+      {label:'急刹 7 次',v:14,event:'ev1'},{label:'超速 2 次',v:4,event:'ev3'},
+      {label:'人行道骑行 3 次',v:2,event:'ev4'},{label:'机动车道骑行 1 次',v:1,event:'ev7'}
+    ]},
+    fatigue:{ label:'疲劳健康',score:10,max:30,note:'连续骑行与日累计各扣 10 分',rows:[
+      {label:'连续骑行 >3 小时 3 次',v:10,event:null},{label:'日累计 11.0 小时（>10h）',v:10,event:null}
+    ]},
+    trend:{ label:'风险趋势',score:10,max:20,note:'近 7 天事件 91 → 99，上升',rows:[] },
+    stability:{ label:'骑行稳定',score:10,max:10,note:'记录完整',rows:[] }
+  };
+
+  const EVENTS = {
+    ev1:{id:'ev1',label:'急刹',ts:'2026-11-30T08:12:00',speed:28.6,confidence:'high',deduction:-2,status:'confirmed',note:'GPS 2 秒内降速 12.6 km/h，判定成立。'},
+    ev3:{id:'ev3',label:'超速',ts:'2026-11-30T12:40:00',speed:31.2,confidence:'high',deduction:-2,status:'confirmed',note:'持续 4 秒超过 28 km/h。'},
+    ev4:{id:'ev4',label:'人行道',ts:'2026-11-30T13:18:00',speed:12.0,confidence:'medium',deduction:-1,status:'confirmed',note:'人行道骑行 6 秒，单日封顶 2 分。'},
+    ev7:{id:'ev7',label:'机动车道',ts:'2026-11-30T18:05:00',speed:19.6,confidence:'medium',deduction:-1,status:'confirmed',note:'该路段无非机动车道标注，按借道豁免复核。'},
+    ev5:{id:'ev5',label:'逆行',ts:'2026-11-30T15:02:00',speed:9.5,confidence:'low',deduction:0,status:'low_confidence',note:'航向偏差证据不足，仅提示，不扣分。'},
+    ev6:{id:'ev6',label:'玩手机',ts:'2026-11-30T16:20:00',speed:14.2,confidence:'low',deduction:0,status:'low_confidence',note:'低置信度，仅提示，不扣分。'}
+  };
+
+  const HINTS = [EVENTS.ev5, EVENTS.ev6];
+
+  const APPEALS = [
+    {id:'ap_demo_1',rider:'r_wang',event:'ev1',label:'急刹',reason:'事件误判',note:'减速带误判为急刹',status:'pending',created_at:'2026-11-30T09:10:00',original_deduction:-2,resolution:''},
+    {id:'ap_demo_2',rider:'r_zhao',event:'ev3',label:'超速',reason:'数据错误',note:'定位速度异常',status:'rejected',created_at:'2026-11-29T18:40:00',original_deduction:-2,resolution:'复核后维持原判，定位与速度记录一致。'}
+  ];
+
+  // 04 快照只给出王* 3 天、刘* 7 天、陈* 2 天、赵* 2 天；未记录的两名骑手保持 0。
+  const HELMET = { r_wang:{checked:false,streak:3}, r_chen:{checked:true,streak:2}, r_liu:{checked:true,streak:7}, r_zhao:{checked:false,streak:2}, r_sun:{checked:false,streak:0}, r_xu:{checked:false,streak:0} };
+
+  function restoreHelmet(){
+    try{
+      const saved = JSON.parse(localStorage.getItem('saferide.rider.helmet') || 'null');
+      if(!saved || typeof saved !== 'object') return;
+      Object.keys(saved).forEach(id => {
+        if(HELMET[id] && typeof saved[id].streak === 'number'){
+          HELMET[id].checked = Boolean(saved[id].checked);
+          HELMET[id].streak = Math.max(0, saved[id].streak);
+        }
+      });
+    }catch(e){}
+  }
+
+  function persistHelmet(){
+    try{ localStorage.setItem('saferide.rider.helmet', JSON.stringify(HELMET)); }catch(e){}
+  }
+
+  const SCREEN_META = {
+    login:['R1','登录'],home:['R2','首页安全卡'],detail:['R3','安全状态详情'],appeal:['R4','申诉复核'],helmet:['R5','头盔自查']
+  };
+
+  const defaultState = {
+    screen:'home', currentRider:'r_wang', station:'center',
+    status:'normal', loginStation:'center', loginError:'', loginPhone:'13800000000', loginCode:'',
+    selectedEvent:'ev1', appealReason:'事件误判', appealNote:'', appealSuccess:false, appealError:'',
+    expandedEvent:null, toast:'', helmetCheckedFor:null
+  };
+
+  let state = {...defaultState};
+  let toastTimer = null;
+
+  const $ = (s,root=document) => root.querySelector(s);
+  const $$ = (s,root=document) => Array.from(root.querySelectorAll(s));
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const rider = id => RIDERS[id] || RIDERS.r_wang;
+  const fmtDate = iso => iso ? iso.slice(5,10).replace('-','-') : '—';
+  const fmtTime = iso => iso ? iso.slice(11,16) : '—';
+  const fmtDateTime = iso => iso ? iso.slice(5,10).replace('-','-') + ' ' + iso.slice(11,16) : '—';
+  const levelClass = level => LEVEL_CLASS[level] || 'low';
+  const scoreText = score => score == null ? '——' : String(score);
+  const dimLabel = {behavior:'行为安全',fatigue:'疲劳健康',trend:'风险趋势',stability:'骑行稳定'};
+
+  function param(name){
+    const v = new URLSearchParams(location.search).get(name);
+    return v == null ? '' : v;
+  }
+
+  function hydrateFromURL(){
+    const screen = param('screen');
+    if(SCREEN_META[screen]) state.screen = screen;
+    const rid = param('rider');
+    if(RIDERS[rid]) { state.currentRider = rid; state.station = RIDERS[rid].station; }
+    const st = param('station');
+    if(STATIONS[st]) state.station = st;
+    const status = param('state');
+    if(['loading','empty','error','offline','normal'].includes(status)) state.status = status;
+    if(!navigator.onLine && state.status === 'normal') state.status = 'offline';
+    if(param('screen') === 'login') state.screen = 'login';
+  }
+
+  function save(){
+    try{ localStorage.setItem('saferide.rider.screen', state.screen); localStorage.setItem('saferide.rider.last', state.currentRider); }catch(e){}
+  }
+
+  function restore(){
+    try{
+      if(!param('screen')){
+        const s = localStorage.getItem('saferide.rider.screen');
+        if(SCREEN_META[s] && s !== 'login') state.screen = s;
+      }
+      if(!param('rider')){
+        const r = localStorage.getItem('saferide.rider.last');
+        if(RIDERS[r]) { state.currentRider = r; state.station = RIDERS[r].station; state.loginStation = RIDERS[r].station; }
+      }
+    }catch(e){}
+  }
+
+  function nav(screen){
+    if(!SCREEN_META[screen]) return;
+    state.screen = screen;
+    state.appealError = '';
+    state.appealSuccess = false;
+    if(state.status === 'error' || state.status === 'empty') state.status = 'normal';
+    save();
+    render();
+  }
+
+  function levelPill(level){
+    return '<span class="level-pill"><i aria-hidden="true"></i>' + esc(level) + '</span>';
+  }
+
+  function statusBarTabs(){
+    const items = [
+      ['home','首页','<path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-6h5v6"/>'],
+      ['detail','详情','<path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 15 4-4 3 2 5-6"/>'],
+      ['appeal','申诉','<path d="M21 11.5a8.4 8.4 0 0 1-9 8.5 9.7 9.7 0 0 1-3.2-.7L3 21l1.7-4.6A8.4 8.4 0 1 1 21 11.5Z"/><path d="M8 11h8M8 14h5"/>'],
+      ['helmet','头盔','<path d="M4.5 14a7.5 7.5 0 0 1 15 0v3.5a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2Z"/><path d="M4.5 14h15"/><path d="M8 14v4.5M16 14v4.5"/>']
+    ];
+    return '<nav class="tabbar" aria-label="骑手端主导航">' + items.map(([id,label,path]) =>
+      '<button type="button" data-nav="' + id + '"' + (state.screen === id ? ' class="is-active" aria-current="page"' : '') + '>' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>' +
+      '<span>' + label + '</span></button>'
+    ).join('') + '</nav>';
+  }
+
+  function offlineBanner(flat){
+    if(state.status !== 'offline') return '';
+    return '<div class="offline"' + (flat ? ' style="margin:0 0 14px"' : '') + ' role="status"><i aria-hidden="true"></i><span>离线快照 · 数据可能不是最新的</span></div>';
+  }
+
+  function head(title, sub, withAvatar){
+    return '<div class="app-head"><div>' +
+      (sub ? '<div class="kicker">' + esc(sub) + '</div>' : '') +
+      '<h2>' + esc(title) + '</h2></div>' +
+      (withAvatar ? '<button class="avatar" type="button" data-action="logout" aria-label="切换演示账号">' + esc(rider(state.currentRider).name.charAt(0)) + '</button>' : '') +
+      '</div>';
+  }
+
+  function backHead(code, title, right){
+    return '<div class="app-head"><button class="back" type="button" data-nav="home" aria-label="返回首页">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>首页</button>' +
+      '<span class="kicker">' + code + ' / ' + esc(right || '') + '</span></div>' +
+      '<div class="head-row"><h2>' + esc(title) + '</h2><span class="date">2026 · 11 · 30</span></div>';
+  }
+
+  function renderLogin(){
+    const r = rider(state.currentRider);
+    return '<section class="login" data-od-id="rider-login">' + offlineBanner(true) +
+      '<div class="login-brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16.5a7 7 0 1 1 14 0"/><path d="M8.5 16.5a3.5 3.5 0 0 1 7 0"/><path d="M12 16.5 15 8"/><circle cx="12" cy="16.5" r="1.4" fill="currentColor" stroke="none"/></svg></span><div><b>安骑链 SafeRide</b><span>RIDER SAFETY</span></div></div>' +
+      '<h2>登录你的账号</h2><p class="lead">用手机号登录，查看本周安全状态。演示环境不会上传任何轨迹。</p>' +
+      '<form class="login-form" id="loginForm" novalidate>' +
+        '<div class="field"><label for="phone">手机号 <span>DEMO</span></label><input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" value="' + esc(state.loginPhone) + '" placeholder="请输入手机号" aria-describedby="loginHint"></div>' +
+        '<div class="field"><label for="code">验证码 <span>固定 1234</span></label><input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" value="' + esc(state.loginCode) + '" placeholder="4 位验证码"' + (state.loginError ? ' aria-invalid="true" aria-describedby="loginError"' : '') + '></div>' +
+        '<div class="field"><label for="station">站点</label><select id="station" name="station"><option value="center"' + (state.loginStation === 'center' ? ' selected' : '') + '>XX站·中心城</option><option value="high"' + (state.loginStation === 'high' ? ' selected' : '') + '>XX站·高新</option></select></div>' +
+        (state.loginError ? '<div class="form-error" id="loginError" role="alert">' + esc(state.loginError) + '</div>' : '') +
+        '<button class="btn btn-primary" type="submit" data-od-id="rider-login-submit">进入</button>' +
+        '<p class="form-hint" id="loginHint"><b>演示账号：</b>验证码固定 1234。中心城是王*（50 高风险），高新是陈*（93 优秀）。</p>' +
+      '</form>' +
+      '<p class="login-note"><b>为什么先看结论？</b><br>首页只放今天最需要知道的一件事；扣分依据、原始事件和申诉进度都在后面。</p>' +
+    '</section>';
+  }
+
+  function renderHome(){
+    const r = rider(state.currentRider);
+    const lc = levelClass(r.level);
+    const total = r.score;
+    const pending = APPEALS.filter(a => a.rider === r.id && a.status === 'pending').length;
+    return '<section class="screen" data-od-id="rider-home">' + offlineBanner() +
+      head('今日安全状态', '早上好，' + r.name, true) +
+      '<article class="score-card is-' + lc + '" data-od-id="rider-score-card">' +
+        '<div class="score-top"><span class="score-label">今日安全分 / DAILY</span>' + levelPill(r.level) + '</div>' +
+        '<div class="score-main"><span class="score-num" data-count="' + (total == null ? '' : total) + '">' + scoreText(total) + '</span><span class="score-unit">/ 100</span></div>' +
+        '<p class="score-note">' + esc(r.note) + '</p>' +
+        '<div class="score-meta"><span>更新于 11-30</span><span>' + (pending ? pending + ' 条申诉待复核' : '今日已更新') + '</span></div>' +
+        '<div class="score-rule" aria-hidden="true"><i style="--p:' + (total == null ? 0 : total / 100) + '"></i></div>' +
+      '</article>' +
+      '<section class="section-card" aria-labelledby="dimTitle">' +
+        '<div class="section-head"><h3 id="dimTitle">四个维度</h3><span>满分 100</span></div>' +
+        '<div class="dim-grid">' + Object.keys(r.dims).map((k,i) => {
+          const v = r.dims[k], max = k === 'behavior' ? 40 : k === 'fatigue' ? 30 : k === 'trend' ? 20 : 10;
+          return '<div class="dim-mini"><div class="dim-mini-top"><span>' + dimLabel[k] + '</span><b>' + v + '<small>/' + max + '</small></b></div><div class="bar"><i style="--p:' + (v/max) + ';--delay:' + (i*60) + 'ms;--bar:' + (k === 'stability' ? 'var(--warn)' : k === 'trend' ? 'var(--low)' : 'var(--accent-ink)') + '"></i></div></div>';
+        }).join('') + '</div>' +
+      '</section>' +
+      '<div class="action-row"><button class="text-action" type="button" data-nav="detail" data-od-id="rider-detail-cta">查看扣分明细 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button class="text-action accent" type="button" data-nav="appeal">申诉复核</button></div>' +
+      '<button class="appeal-line" type="button" data-nav="appeal" data-od-id="rider-appeal-entry"><span><b>对评分有疑问？</b> 可申诉复核</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>' +
+    '</section>';
+  }
+
+  function gauge(r){
+    const total = r.score == null ? 0 : Math.max(0,Math.min(100,r.score));
+    const off = 100 - total;
+    const stroke = levelClass(r.level) === 'risk' ? 'oklch(0.68 0.12 28)' : levelClass(r.level) === 'warn' ? 'oklch(0.77 0.11 75)' : levelClass(r.level) === 'low' ? 'oklch(0.68 0.01 190)' : 'var(--accent)';
+    return '<div class="gauge-card" data-od-id="rider-gauge">' +
+      '<div class="gauge-wrap"><svg class="gauge" viewBox="0 0 240 144" role="img" aria-label="安全分 ' + scoreText(r.score) + '，' + esc(r.level) + '">' +
+        '<path class="gauge-track" d="M28 124a92 92 0 0 1 184 0" pathLength="100"></path>' +
+        '<path class="gauge-fill" style="--off:' + off + ';stroke:' + stroke + '" d="M28 124a92 92 0 0 1 184 0" pathLength="100"></path>' +
+        '<text class="gauge-score" x="120" y="92" text-anchor="middle">' + scoreText(r.score) + '</text>' +
+        '<text class="gauge-level" x="120" y="113" text-anchor="middle">' + esc(r.level) + '</text>' +
+      '</svg></div>' +
+      '<div class="gauge-minmax"><span>0</span><span>50</span><span>100</span></div>' +
+      '<div class="detail-meta"><span>2026-11-30</span><span>满分 100 · 四维合计</span></div></div>';
+  }
+
+  function dimList(r){
+    return '<div class="dim-list">' + Object.keys(r.dims).map((k,i) => {
+      const v = r.dims[k], max = k === 'behavior' ? 40 : k === 'fatigue' ? 30 : k === 'trend' ? 20 : 10;
+      return '<div class="dim-row"><div class="dim-row-top"><span class="name">' + dimLabel[k] + '</span><span class="val">' + v + '<small> / ' + max + '</small></span></div>' +
+        '<div class="bar" aria-hidden="true"><i style="--p:' + (v/max) + ';--delay:' + (i*60) + 'ms;--bar:' + (k === 'stability' ? 'var(--warn)' : k === 'trend' ? 'var(--low)' : 'var(--accent-ink)') + '"></i></div>' +
+        '<p class="note">' + esc(r.dimNotes[k] || '') + '</p></div>';
+    }).join('') + '</div>';
+  }
+
+  function eventDetail(ev){
+    return '<div class="event-detail"><b>' + esc(ev.label) + ' · 代表事件</b>' +
+      '<span class="mono">' + fmtDateTime(ev.ts) + ' · ' + ev.speed.toFixed(1) + ' km/h · 置信度 ' + (ev.confidence === 'high' ? '高' : ev.confidence === 'medium' ? '中' : '低') + '</span>' +
+      esc(ev.note) + '</div>';
+  }
+
+  function deductGroup(key, isOpen){
+    const g = DEDUCTS[key];
+    const rows = g.rows.map(row => {
+      const ev = row.event ? EVENTS[row.event] : null;
+      const expanded = ev && state.expandedEvent === ev.id;
+      return '<button class="deduct-item" type="button" data-action="toggle-event" data-id="' + (ev ? ev.id : '') + '" aria-expanded="' + (expanded ? 'true':'false') + '"' + (ev ? '' : ' disabled') + '>' +
+        '<span>' + esc(row.label) + '</span><b>−' + row.v + '</b>' +
+        (ev ? '<svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>' : '') +
+      '</button>' + (expanded ? eventDetail(ev) : '');
+    }).join('');
+    const empty = !g.rows.length ? '<p class="empty-inline">' + esc(g.note) + '，没有逐条扣分。</p>' : '';
+    return '<details class="deduct-group"' + (isOpen ? ' open' : '') + '><summary><span class="g-name"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>' + esc(g.label) + '</span><span class="g-score"><b>' + g.score + '</b>/' + g.max + '</span></summary><div class="deduct-rows">' + rows + empty + '</div></details>';
+  }
+
+  function hintGroup(){
+    return '<details class="deduct-group"><summary><span class="g-name"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>仅提示 · 不扣分</span><span class="g-score"><b>' + HINTS.length + '</b> 条</span></summary><div class="deduct-rows">' +
+      HINTS.map(ev => {
+        const expanded = state.expandedEvent === ev.id;
+        return '<button class="deduct-item is-hint" type="button" data-action="toggle-event" data-id="' + ev.id + '" aria-expanded="' + (expanded?'true':'false') + '"><span>' + esc(ev.label) + ' · ' + fmtTime(ev.ts) + '</span><b>仅提示</b><svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>' + (expanded ? eventDetail(ev) : '');
+      }).join('') + '</div></details>';
+  }
+
+  function renderDetail(){
+    const r = rider(state.currentRider);
+    const hasFullDetail = r.id === 'r_wang';
+    return '<section class="screen" data-od-id="rider-detail">' + offlineBanner() +
+      backHead('R3','安全状态详情','DETAIL') +
+      gauge(r) + dimList(r) +
+      '<div class="block-head"><h3>扣分明细</h3><span>' + (hasFullDetail ? '2 条仅提示' : '可展开') + '</span></div>' +
+      (hasFullDetail ? ['behavior','fatigue','trend','stability'].map((k,i) => deductGroup(k, i === 0)).join('') + hintGroup() :
+        '<div class="empty-inline" style="border-top:1px solid var(--line-strong);border-bottom:1px solid var(--line-strong)">这位骑手当前没有可展开的扣分明细。四维里为空的维度，表示没有触发扣分事件。</div>') +
+      '<section class="suggest-card" aria-labelledby="suggestTitle"><h3 id="suggestTitle">给你的 3 条建议</h3><p class="sub">来自本周事件，不是评价</p><ol class="suggest-list">' +
+        r.suggestions.slice(0,3).map((s,i) => '<li><span class="idx">0' + (i+1) + '</span><span>' + esc(s) + '</span></li>').join('') +
+      '</ol></section>' +
+      '<div class="appeal-cta"><p><b>觉得判错了？</b> 申诉期间这条扣分暂不生效，复核通过后分数自动回滚。</p><button class="btn btn-secondary btn-sm" type="button" data-nav="appeal">申诉这条 →</button></div>' +
+    '</section>';
+  }
+
+  function appealableEvents(r){
+    return r.id === 'r_wang' ? [EVENTS.ev1, EVENTS.ev3, EVENTS.ev4, EVENTS.ev7] : [];
+  }
+
+  function statusPill(status){
+    const map = {pending:['pending','待复核'],approved:['approved','已通过 · 分数已回滚'],rejected:['rejected','已驳回']};
+    const hit = map[status] || map.pending;
+    return '<span class="status-pill ' + hit[0] + '">' + esc(hit[1]) + '</span>';
+  }
+
+  function renderAppeal(){
+    const r = rider(state.currentRider);
+    const events = appealableEvents(r);
+    const mine = APPEALS.filter(a => a.rider === r.id);
+    const options = events.map(e => '<option value="' + e.id + '"' + (state.selectedEvent === e.id ? ' selected':'') + '>' + esc(e.label) + ' · ' + fmtDateTime(e.ts) + ' · 原扣 ' + Math.abs(e.deduction) + ' 分</option>').join('');
+    return '<section class="screen" data-od-id="rider-appeal">' + offlineBanner() +
+      backHead('R4','申诉复核','APPEAL') +
+      '<div class="notice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span><b>我们不会因为申诉扣你的分。</b><br>申诉期间这条扣分暂不生效，复核通过后自动回滚。</span></div>' +
+      (state.appealSuccess ? '<div class="success" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span><b>已提交</b><br>运营会在 1 个工作日内复核，你可以在下面看到进度。</span></div>' : '') +
+      '<form id="appealForm" novalidate>' +
+      '<div class="form-block"><div class="step-label"><i>1</i>选择事件</div>' + (events.length ?
+        '<div class="field"><label for="appealEvent">可申诉事件 <span>' + events.length + ' 条</span></label><select id="appealEvent" name="event">' + options + '</select></div>' :
+        '<div class="empty-inline">还没有可申诉的事件，保持住。</div>') + '</div>' +
+      '<div class="form-block"><div class="step-label" id="reasonLabel"><i>2</i>申诉原因</div><div class="reason-list" role="group" aria-labelledby="reasonLabel">' +
+        [['数据错误','定位或速度不对'],['事件误判','我没这么做'],['特殊情况','避让、施工、临时管制']].map(([value,desc]) =>
+          '<button class="reason' + (state.appealReason === value ? ' is-on':'') + '" type="button" data-action="reason" data-value="' + value + '" aria-pressed="' + (state.appealReason === value ? 'true':'false') + '"><span class="dot" aria-hidden="true"></span><span><b>' + value + '</b><span>' + desc + '</span></span></button>'
+        ).join('') + '</div></div>' +
+      '<div class="form-block"><label class="step-label" for="appealNote"><i>3</i>补充说明（选填）</label><div class="textarea-wrap"><textarea id="appealNote" name="note" maxlength="200" placeholder="写清楚当时的路况或避让动作">' + esc(state.appealNote) + '</textarea><span class="counter" id="counter">' + state.appealNote.length + '/200</span></div></div>' +
+      (state.appealError ? '<p class="form-error" role="alert" style="margin-top:9px">' + esc(state.appealError) + '</p>' : '') +
+      '<button class="btn btn-primary" type="submit" style="margin-top:16px" data-od-id="rider-appeal-submit"' + (!events.length ? ' disabled' : '') + '>提交申诉</button>' +
+      '</form>' +
+      '<div class="appeal-list"><div class="block-head" style="margin-top:20px"><h3>我的申诉</h3><span>' + mine.length + ' 条</span></div>' +
+        (mine.length ? mine.map(a => '<article class="appeal-item"><div class="appeal-item-top"><b>' + esc(a.label || '事件') + ' · ' + esc(a.reason) + '</b>' + statusPill(a.status) + '</div><p>' + esc(fmtDateTime(a.created_at)) + ' · ' + esc(a.note || '未填写补充说明') + '</p>' +
+          '<div class="resolution">' + (a.status === 'approved' ? '原扣 ' + Math.abs(a.original_deduction || 0) + ' 分 · 已回滚' : a.status === 'rejected' ? esc(a.resolution || '复核说明已同步') : '扣分暂不生效') + '</div></article>').join('') :
+          '<p class="empty-inline">还没有申诉记录。</p>') +
+      '</div>' +
+    '</section>';
+  }
+
+  function renderHelmet(){
+    const r = rider(state.currentRider);
+    const h = HELMET[r.id] || {checked:false,streak:0};
+    const checked = h.checked || state.helmetCheckedFor === r.id;
+    const streak = h.streak + (!h.checked && state.helmetCheckedFor === r.id ? 1 : 0);
+    return '<section class="screen" data-od-id="rider-helmet">' + offlineBanner() +
+      backHead('R5','头盔自查','HELMET') +
+      '<div class="helmet-hero"><div class="helmet-ring" style="--ring:' + Math.min(100, streak/7*100) + '%"><div class="helmet-center"><b>' + streak + '<small>天</small></b><span>已连续自查</span></div></div>' +
+        '<h3>' + (checked ? '今天已记录' : '出发前，花 3 秒检查') + '</h3>' +
+        '<p>系带扣紧、扣具居中、帽檐不挡视线。戴好再出发。</p>' +
+        '<button class="btn helmet-btn' + (checked ? ' is-done' : '') + '" type="button" data-action="helmet" data-od-id="rider-helmet-check"' + (checked ? ' disabled' : '') + '>' + (checked ? '今天已记录 ✓' : '今天我戴了') + '</button>' +
+        '<div class="streak-track" aria-label="连续自查 ' + streak + ' 天，目标 7 天">' + Array.from({length:7},(_,i) => '<span class="' + (i < Math.min(7,streak) ? 'on':'') + '"></span>').join('') + '</div>' +
+        '<div class="streak-label"><span>连续进度</span><span>' + Math.min(7,streak) + ' / 7</span></div>' +
+      '</div>' +
+      '<div class="disclaimer"><b>本演示不上传任何照片，只记录今天自查过。</b><br>头盔自查不计入 100 分，只记录今天这一次打卡。</div>' +
+      '<p class="safety-note"><b>为什么只做打卡</b><br>头盔能降低 60%–70% 头部重伤风险。自查不是考核，只是一次提醒。</p>' +
+    '</section>';
+  }
+
+  function skeleton(){
+    return '<div class="skeleton" data-od-id="rider-loading" role="status" aria-label="正在加载安全状态"><div class="sk kicker"></div><div class="sk title"></div><div class="sk big"></div><div class="sk half"></div><div class="sk line"></div><div class="sk line"></div><div class="sk line"></div></div>';
+  }
+
+  function stateCard(kind){
+    if(kind === 'error'){
+      return '<div class="state-card" data-od-id="rider-error"><div class="state-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v4M12 16h.01"/><path d="M10.3 3.7 2.7 17a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 3.7a2 2 0 0 0-3.4 0Z"/></svg></div><h2>加载失败，点这里重试</h2><p>没有拿到最新分数。先别急，重试一次就好。</p><button class="btn btn-primary btn-sm" type="button" data-action="retry">重新加载</button></div>';
+    }
+    const map = {
+      home:['今天还没有评分','多骑几天，样本够了就会出分。现在可以先看看头盔自查。','去做头盔自查','helmet'],
+      detail:['还没有事件明细','新的记录会出现在这里。保持住，不用特意做什么。','回到首页','home'],
+      appeal:['还没有可申诉的事件','如果没有扣分，就不用申诉。','回到首页','home'],
+      helmet:['还没有打卡记录','今天出发前，先花 3 秒检查头盔。','回到首页','home']
+    };
+    const hit = map[state.screen] || map.home;
+    return '<div class="state-card" data-od-id="rider-empty"><div class="state-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 15h4"/></svg></div><h2>' + esc(hit[0]) + '</h2><p>' + esc(hit[1]) + '</p><button class="btn btn-primary btn-sm" type="button" data-nav="' + hit[3] + '">' + esc(hit[2]) + '</button></div>';
+  }
+
+  function renderPhone(){
+    const body = $('#phoneBody');
+    if(!body) return;
+    const isLogin = state.screen === 'login';
+    let content = '';
+    if(state.status === 'loading') content = skeleton();
+    else if(state.status === 'error') content = stateCard('error');
+    else if(state.status === 'empty') content = stateCard('empty');
+    else if(isLogin) content = renderLogin();
+    else if(state.screen === 'detail') content = renderDetail();
+    else if(state.screen === 'appeal') content = renderAppeal();
+    else if(state.screen === 'helmet') content = renderHelmet();
+    else content = renderHome();
+
+    body.className = 'phone-body' + (isLogin ? ' no-tabs' : '');
+    body.innerHTML = content;
+    const existingTabs = $('.tabbar', document.getElementById('phoneScreen'));
+    if(existingTabs) existingTabs.remove();
+    if(!isLogin && state.status !== 'loading' && state.status !== 'error'){
+      document.getElementById('phoneScreen').insertAdjacentHTML('beforeend', statusBarTabs());
+    }
+    if(state.status === 'offline' && !isLogin) body.classList.add('has-offline');
+
+    const meta = SCREEN_META[state.screen] || SCREEN_META.home;
+    const code = $('#screenCode'), name = $('#screenName');
+    if(code) code.textContent = meta[0];
+    if(name) name.textContent = meta[1];
+    const cr = rider(state.currentRider);
+    const ch = HELMET[cr.id] || {checked:false,streak:0};
+    const metaRider = $('#metaRider'), metaScore = $('#metaScore'), metaHelmet = $('#metaHelmet');
+    if(metaRider) metaRider.innerHTML = esc(cr.name) + '<small>· ' + esc(STATIONS[cr.station].replace('XX站·','')) + '</small>';
+    if(metaScore) metaScore.innerHTML = scoreText(cr.score) + '<small>/ 100</small>';
+    if(metaHelmet) metaHelmet.innerHTML = String(ch.streak + (!ch.checked && state.helmetCheckedFor === cr.id ? 1 : 0)) + '<small>天</small>';
+    $$('.stage-nav button').forEach(btn => {
+      const on = btn.dataset.screen === state.screen;
+      btn.classList.toggle('is-active', on);
+      if(on) btn.setAttribute('aria-current','page'); else btn.removeAttribute('aria-current');
+    });
+    animateNumbers();
+    if(state.toast) showToast(state.toast, false);
+  }
+
+  function animateNumbers(){
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $$('[data-count]').forEach(el => {
+      const target = Number(el.dataset.count);
+      if(!el.dataset.count || !Number.isFinite(target) || reduce) return;
+      const duration = 900, start = performance.now();
+      const tick = now => {
+        const p = Math.min(1,(now-start)/duration);
+        const eased = 1 - Math.pow(1-p,3);
+        el.textContent = String(Math.round(target * eased));
+        if(p < 1) requestAnimationFrame(tick); else el.textContent = String(target);
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+
+  function showToast(message, store = true){
+    if(store) state.toast = message;
+    const old = $('.toast', document.getElementById('phoneScreen'));
+    if(old) old.remove();
+    if(!message) return;
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.setAttribute('role','status');
+    el.textContent = message;
+    document.getElementById('phoneScreen').appendChild(el);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      const current = $('.toast', document.getElementById('phoneScreen'));
+      if(current) current.remove();
+      state.toast = '';
+    }, 2800);
+  }
+
+  function login(){
+    state.loginPhone = ($('#phone') && $('#phone').value.trim()) || '';
+    state.loginCode = ($('#code') && $('#code').value.trim()) || '';
+    state.loginStation = ($('#station') && $('#station').value) || 'center';
+    if(!state.loginPhone){ state.loginError = '先填手机号。'; renderPhone(); return; }
+    if(state.loginCode !== '1234'){ state.loginError = '验证码不对，演示用 1234'; renderPhone(); return; }
+    state.loginError = '';
+    state.currentRider = state.loginStation === 'center' ? 'r_wang' : 'r_chen';
+    state.screen = 'home';
+    state.toast = '';
+    save();
+    renderPhone();
+    showToast('已进入 ' + rider(state.currentRider).name + ' · ' + STATIONS[rider(state.currentRider).station]);
+  }
+
+  function submitAppeal(){
+    const r = rider(state.currentRider);
+    const events = appealableEvents(r);
+    if(!events.length){ state.appealError = '当前没有可申诉的事件。'; renderPhone(); return; }
+    const selected = ($('#appealEvent') && $('#appealEvent').value) || state.selectedEvent;
+    state.selectedEvent = selected;
+    state.appealNote = ($('#appealNote') && $('#appealNote').value.trim()) || '';
+    if(!state.selectedEvent){ state.appealError = '先选一条要申诉的事件。'; renderPhone(); return; }
+    if(!state.appealReason){ state.appealError = '先选一个申诉原因。'; renderPhone(); return; }
+    const ev = events.find(e => e.id === state.selectedEvent);
+    if(!ev){ state.appealError = '这条事件已经不在可申诉列表里，换一条试试。'; renderPhone(); return; }
+    if(APPEALS.some(a => a.rider === r.id && a.event === ev.id && a.status === 'pending')){
+      state.appealError = '这条事件已经在复核中，不用重复提交。'; renderPhone(); return;
+    }
+    APPEALS.unshift({id:'ap_' + Date.now(),rider:r.id,event:ev.id,label:ev.label,reason:state.appealReason,note:state.appealNote || '未填写补充说明',status:'pending',created_at:'2026-11-30T10:00:00',original_deduction:ev.deduction,resolution:''});
+    state.appealSuccess = true; state.appealError = ''; state.appealNote = '';
+    renderPhone();
+    showToast('已提交，运营会在 1 个工作日内复核。');
+  }
+
+  function handleNav(target){
+    if(target === 'home' || target === 'detail' || target === 'appeal' || target === 'helmet' || target === 'login'){
+      if(target === 'login'){
+        state.screen = 'login'; state.loginCode = ''; state.loginError = ''; state.toast=''; save(); renderPhone(); return;
+      }
+      nav(target);
+    }
+  }
+
+  function bind(){
+    document.addEventListener('click', e => {
+      const navBtn = e.target.closest('[data-nav]');
+      if(navBtn){ handleNav(navBtn.dataset.nav); return; }
+      const stageBtn = e.target.closest('.stage-nav button');
+      if(stageBtn){ handleNav(stageBtn.dataset.screen); return; }
+      const actionEl = e.target.closest('[data-action]');
+      if(actionEl){
+        const action = actionEl.dataset.action;
+        if(action === 'logout'){
+          state.screen = 'login'; state.loginCode = ''; state.loginError = ''; state.toast='';
+          save(); renderPhone(); showToast('已退出演示账号');
+          return;
+        }
+        if(action === 'retry'){ state.status = 'normal'; renderPhone(); return; }
+        if(action === 'toggle-event'){
+          const id = actionEl.dataset.id;
+          if(!id) return;
+          state.expandedEvent = state.expandedEvent === id ? null : id;
+          renderPhone(); return;
+        }
+        if(action === 'reason'){
+          state.appealReason = actionEl.dataset.value;
+          state.appealError = '';
+          $$('.reason').forEach(btn => {
+            const on = btn.dataset.value === state.appealReason;
+            btn.classList.toggle('is-on', on);
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+          return;
+        }
+        if(action === 'helmet'){
+          const r = rider(state.currentRider);
+          const h = HELMET[r.id] || {checked:false,streak:0};
+          if(!h.checked){
+            state.helmetCheckedFor = r.id;
+            h.checked = true;
+            h.streak += 1;
+            persistHelmet();
+            renderPhone();
+            showToast('今天已记录，连续 ' + h.streak + ' 天。');
+          }
+          return;
+        }
+      }
+    });
+
+    document.addEventListener('submit', e => {
+      if(e.target.id === 'loginForm'){ e.preventDefault(); login(); return; }
+      if(e.target.id === 'appealForm'){ e.preventDefault(); submitAppeal(); return; }
+    });
+
+    document.addEventListener('input', e => {
+      if(e.target.id === 'appealNote'){
+        const counter = $('#counter');
+        if(counter) counter.textContent = e.target.value.length + '/200';
+        state.appealNote = e.target.value;
+      }
+      if(e.target.id === 'code'){ state.loginCode = e.target.value; }
+      if(e.target.id === 'phone'){ state.loginPhone = e.target.value; }
+    });
+
+    document.addEventListener('change', e => {
+      if(e.target.id === 'station') state.loginStation = e.target.value;
+      if(e.target.id === 'appealEvent') state.selectedEvent = e.target.value;
+    });
+
+    window.addEventListener('online', () => { if(state.status === 'offline'){ state.status = 'normal'; renderPhone(); } });
+    window.addEventListener('offline', () => { if(state.status === 'normal'){ state.status = 'offline'; renderPhone(); } });
+
+    document.addEventListener('keydown', e => {
+      if(e.key === 'Escape'){
+        if(state.expandedEvent){ state.expandedEvent = null; renderPhone(); }
+      }
+    });
+  }
+
+  hydrateFromURL();
+  restore();
+  restoreHelmet();
+  bind();
+  renderPhone();
+  if(state.status === 'loading'){
+    setTimeout(() => {
+      if(state.status === 'loading'){ state.status = 'normal'; renderPhone(); }
+    }, 1300);
+  }
+})();
+</script>
+</body>
+</html>
