@@ -1,0 +1,1745 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>安骑链 SafeRide · 骑手端</title>
+<meta name="description" content="安骑链 SafeRide 骑手端高保真原型：安全状态、扣分依据、申诉复核与头盔自查。">
+<style>
+/* ─────────────────────────────────────────────────────────────
+   BRAND TOKENS · 只有一个地方写颜色
+   ───────────────────────────────────────────────────────────── */
+:root{
+  --bg:oklch(0.17 0.018 200);
+  --surface:oklch(0.21 0.02 200);
+  --fg:oklch(0.94 0.006 180);
+  --muted:oklch(0.68 0.018 185);
+  --border:oklch(0.94 0.006 180 / .14);
+  --accent:oklch(0.81 0.085 180);
+
+  --paper:oklch(0.96 0.006 90);
+  --paper-2:oklch(0.925 0.008 90);
+  --paper-3:oklch(0.89 0.009 90);
+  --ink:oklch(0.27 0.012 190);
+  --ink-2:oklch(0.38 0.016 190);
+  --ink-muted:oklch(0.47 0.012 190);
+  --line:oklch(0.27 0.012 190 / .12);
+  --line-strong:oklch(0.27 0.012 190 / .22);
+  --accent-ink:oklch(0.42 0.055 185);
+  --accent-pale:oklch(0.92 0.025 180);
+  --risk:oklch(0.49 0.115 28);
+  --risk-pale:oklch(0.92 0.035 28);
+  --warn:oklch(0.66 0.115 75);
+  --warn-pale:oklch(0.94 0.045 78);
+  --success:oklch(0.58 0.08 155);
+  --success-pale:oklch(0.93 0.03 155);
+  --low:oklch(0.62 0.01 190);
+  --low-pale:oklch(0.91 0.006 190);
+
+  --font:"PingFang SC","Microsoft YaHei","Noto Sans SC","Source Han Sans SC",system-ui,sans-serif;
+  --font-display:"PingFang SC","Microsoft YaHei","Noto Sans SC","Source Han Sans SC",system-ui,sans-serif;
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono",ui-monospace,monospace;
+  --r-lg:26px;
+  --r-md:18px;
+  --r-sm:12px;
+  --ease:cubic-bezier(.22,.61,.36,1);
+  --ease-out:cubic-bezier(.16,1,.3,1);
+  --phone-w:390px;
+  --phone-h:780px;
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;min-height:100dvh;background:var(--bg);color:var(--fg);
+  font-family:var(--font);font-size:15px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;opacity:.46;
+  background-image:
+    linear-gradient(var(--border) 1px,transparent 1px),
+    linear-gradient(90deg,var(--border) 1px,transparent 1px);
+  background-size:72px 72px;
+  mask-image:linear-gradient(to bottom,var(--bg),transparent 76%);
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+a{color:inherit;text-decoration:none}
+p,h1,h2,h3,h4{margin:0}
+p{text-wrap:pretty}
+h1,h2,h3{text-wrap:balance;font-family:var(--font-display)}
+ul,ol{margin:0;padding:0;list-style:none}
+svg{display:block;max-width:100%}
+::selection{background:var(--accent);color:var(--bg)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.phone-screen :focus-visible{outline-color:var(--accent-ink)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+[hidden]{display:none!important}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+/* ─────────────────────────────────────────────────────────────
+   PRESENTATION STAGE
+   ───────────────────────────────────────────────────────────── */
+.stage{
+  position:relative;z-index:1;width:min(1020px,100%);min-height:100dvh;
+  margin:0 auto;padding:40px 28px;
+  display:grid;grid-template-columns:minmax(260px,1fr) auto;
+  align-items:center;gap:clamp(44px,7vw,96px);
+}
+.brand{display:flex;align-items:center;gap:12px;color:var(--fg)}
+.brand-mark{
+  width:42px;height:42px;border:1px solid var(--border);border-radius:50%;
+  display:grid;place-items:center;color:var(--accent);flex:0 0 auto;
+}
+.brand-mark svg{width:23px;height:23px}
+.brand-name{font-size:15px;font-weight:650;letter-spacing:.01em;line-height:1.2}
+.brand-sub{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--muted);margin-top:4px}
+.stage-copy{margin-top:58px;max-width:330px}
+.stage-eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--accent);text-transform:uppercase}
+.stage-copy h1{
+  margin-top:18px;font-size:clamp(42px,5.4vw,68px);line-height:1.03;
+  letter-spacing:-.065em;font-weight:650;
+}
+.stage-copy h1 span{display:block;color:var(--muted)}
+.stage-lead{margin-top:22px;font-size:16px;line-height:1.8;color:var(--muted);max-width:30ch}
+.stage-nav{margin-top:44px;border-top:1px solid var(--border)}
+.stage-nav button{
+  width:100%;min-height:50px;display:grid;grid-template-columns:32px 1fr auto;
+  align-items:center;gap:12px;text-align:left;color:var(--muted);
+  border-bottom:1px solid var(--border);transition:color .18s var(--ease),padding .18s var(--ease);
+}
+.stage-nav button:hover{color:var(--fg);padding-left:5px}
+.stage-nav button.is-active{color:var(--fg);padding-left:8px;box-shadow:inset 2px 0 0 var(--accent)}
+.stage-nav .n{font-family:var(--mono);font-size:11px;letter-spacing:.06em}
+.stage-nav .t{font-size:13.5px;font-weight:550}
+.stage-nav .a{font-family:var(--mono);font-size:13px;opacity:.7}
+.stage-nav button.is-active .n,
+.stage-nav button.is-active .a{color:var(--accent);opacity:1}
+.stage-meta{
+  margin-top:30px;padding-top:18px;border-top:1px solid var(--border);
+  display:grid;grid-template-columns:1fr 1fr;gap:18px;
+}
+.stage-meta dt{font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.stage-meta dd{margin:6px 0 0;font-family:var(--mono);font-size:17px;color:var(--fg)}
+.stage-meta dd small{font-family:var(--font);font-size:11px;color:var(--muted);margin-left:3px}
+.phone-wrap{display:flex;flex-direction:column;align-items:center;gap:15px}
+.phone-caption{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:11px;letter-spacing:.05em;color:var(--muted)}
+.phone-caption b{font-weight:400;color:var(--fg)}
+.phone-caption i{width:5px;height:5px;border-radius:50%;background:var(--accent);font-style:normal}
+
+/* phone shell */
+.phone{
+  position:relative;width:var(--phone-w);height:var(--phone-h);padding:8px;flex:0 0 auto;
+  background:oklch(0.12 0.014 200);border:1px solid oklch(0.94 0.006 180 / .2);
+  border-radius:50px;box-shadow:0 40px 110px oklch(0.06 0.02 200 / .55),inset 0 0 0 1px oklch(0.94 0.006 180 / .06);
+}
+.phone::before{
+  content:"";position:absolute;z-index:20;top:16px;left:50%;transform:translateX(-50%);
+  width:92px;height:23px;border-radius:99px;background:oklch(0.1 0.012 200);
+}
+.phone-screen{
+  position:relative;height:100%;display:flex;flex-direction:column;overflow:hidden;
+  border-radius:42px;background:var(--paper);color:var(--ink);
+  border:1px solid oklch(0.94 0.006 180 / .08);
+  --surface:oklch(0.985 0.004 90);--muted:var(--ink-muted);--border:var(--line);
+}
+.statusbar{
+  height:30px;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;
+  padding:9px 21px 0;font-family:var(--mono);font-size:10.5px;color:var(--ink-2);position:relative;z-index:3;
+}
+.statusbar .sig{display:flex;align-items:center;gap:6px}
+.statusbar .bars{display:flex;align-items:flex-end;gap:2px;height:8px}
+.statusbar .bars i{display:block;width:2px;background:currentColor}
+.statusbar .bars i:nth-child(1){height:3px}.statusbar .bars i:nth-child(2){height:5px}.statusbar .bars i:nth-child(3){height:7px}
+.statusbar .battery{width:15px;height:8px;border:1px solid currentColor;border-radius:2px;position:relative}
+.statusbar .battery::after{content:"";position:absolute;inset:1px;right:4px;background:currentColor;border-radius:0}
+
+/* 真机自带时间/电量：窄屏就不重复画了（桌面样机保留） */
+@media (max-width:520px){
+  .statusbar{display:none !important}
+  .phone-body{padding-top:4px}
+}
+.phone-body{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;position:relative;overscroll-behavior:contain}
+.phone-body::-webkit-scrollbar{display:none}
+/* 左右滑动切页时禁止触发浏览器"侧滑返回"手势 */
+html,body{overscroll-behavior:contain}
+.phone-screen,.phone-body,.stage{overscroll-behavior:contain;touch-action:pan-y}
+.phone-body{padding-bottom:72px}
+.phone-body.no-tabs{padding-bottom:22px}
+.phone-body.sliding .screen{animation:slideIn .26s var(--ease) both}
+@keyframes slideIn{from{opacity:.35;transform:translateX(var(--slide, 26px))}to{opacity:1;transform:none}}
+.screen{padding:10px 18px 26px;animation:screenIn .22s var(--ease) both}
+@keyframes screenIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* top */
+.app-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:9px 0 13px}
+.kicker{font-family:var(--mono);font-size:11.5px;letter-spacing:.08em;color:var(--ink-muted);text-transform:uppercase}
+.app-head h2{margin-top:5px;font-size:23px;line-height:1.16;letter-spacing:-.045em;font-weight:650}
+.app-head .sub{margin-top:5px;font-size:12.5px;color:var(--ink-muted)}
+.avatar{
+  width:44px;height:44px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;
+  background:var(--ink);color:var(--paper);font-size:14px;font-weight:600;
+  border:1px solid var(--line-strong);transition:background .18s var(--ease),transform .18s var(--ease);
+}
+.avatar:hover{background:var(--accent-ink);transform:translateY(-1px)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:13px;color:var(--ink-muted)}
+.back:hover{color:var(--ink)}
+.back svg{width:17px;height:17px}
+.head-row{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;padding-bottom:13px}
+.head-row h2{font-size:24px;line-height:1.12;letter-spacing:-.045em}
+.head-row .date{font-family:var(--mono);font-size:11.5px;color:var(--ink-muted);white-space:nowrap}
+
+/* offline */
+.offline{
+  display:flex;align-items:center;gap:8px;margin:0 -18px 10px;padding:9px 18px;
+  background:var(--warn-pale);border-bottom:1px solid oklch(0.66 0.115 75 / .25);
+  color:oklch(0.39 0.085 68);font-size:12px;line-height:1.4;
+}
+.offline i{width:7px;height:7px;border-radius:50%;background:var(--warn);flex:0 0 auto}
+
+/* hero card */
+.score-card{
+  --status:var(--accent);
+  position:relative;overflow:hidden;border-radius:var(--r-lg);padding:20px 20px 18px;
+  background:var(--ink);color:var(--paper);
+  box-shadow:0 18px 44px oklch(0.27 0.012 190 / .19);
+  animation:cardIn .4s var(--ease-out) both;
+}
+.score-card::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--status);z-index:2}
+.score-card::after{
+  content:"";position:absolute;right:-38px;bottom:-52px;width:190px;height:190px;
+  border:1px solid oklch(0.96 0.006 90 / .1);border-radius:50%;pointer-events:none;
+}
+.score-card.is-risk{--status:var(--risk);border:1px solid oklch(0.49 0.115 28 / .38)}
+.score-card.is-warn{--status:var(--warn)}
+.score-card.is-good{--status:var(--success)}
+.score-card.is-low{--status:var(--low);background:var(--low-pale);color:var(--ink);box-shadow:none;border:1px solid var(--line-strong)}
+.score-card.is-low .score-label,.score-card.is-low .score-meta{color:var(--ink-muted);opacity:1}
+.score-card.is-low .level-pill{background:var(--paper);border-color:var(--line-strong);color:var(--ink-2)}
+.score-card.is-low .score-rule{background:var(--paper-3)}
+.score-card.is-low .score-rule i{background:var(--low)}
+@keyframes cardIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.score-top{display:flex;align-items:center;justify-content:space-between;gap:10px;position:relative;z-index:1}
+.score-label{font-family:var(--mono);font-size:11.5px;letter-spacing:.07em;opacity:.76}
+.level-pill{
+  display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:0 10px;border-radius:99px;
+  background:oklch(0.96 0.006 90 / .12);border:1px solid oklch(0.96 0.006 90 / .2);
+  color:var(--paper);font-size:11.5px;font-weight:600;letter-spacing:.02em;
+}
+.level-pill i{width:6px;height:6px;border-radius:50%;background:var(--status,currentColor)}
+.score-main{display:flex;align-items:flex-end;gap:7px;margin-top:17px;position:relative;z-index:1}
+.score-num{font-family:var(--mono);font-size:84px;line-height:.82;letter-spacing:-.1em;font-variant-numeric:tabular-nums}
+.score-unit{font-family:var(--mono);font-size:14px;opacity:.55;padding-bottom:7px}
+.score-note{position:relative;z-index:1;margin-top:20px;font-size:16px;line-height:1.55;font-weight:550;letter-spacing:-.01em;max-width:26ch}
+.score-meta{position:relative;z-index:1;margin-top:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-family:var(--mono);font-size:11.5px;opacity:.72}
+.score-rule{position:relative;z-index:1;height:3px;margin-top:16px;background:oklch(0.96 0.006 90 / .14);border-radius:99px;overflow:hidden}
+.score-rule i{display:block;height:100%;border-radius:inherit;background:var(--paper);transform-origin:left;transform:scaleX(var(--p,0));animation:barIn .9s .15s var(--ease-out) both}
+@keyframes barIn{from{transform:scaleX(0)}to{transform:scaleX(var(--p,0))}}
+
+/* quick dimensions */
+.section-card{margin-top:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:14px}
+.section-card.plain{background:transparent;border:0;padding:0}
+.section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
+.section-head h3{font-size:14.5px;letter-spacing:-.02em}
+.section-head span{font-family:var(--mono);font-size:11.5px;color:var(--ink-muted);white-space:nowrap}
+.dim-grid{display:grid;grid-template-columns:1fr 1fr;gap:13px 16px}
+.dim-mini{min-width:0}
+.dim-mini-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.dim-mini-top span{font-size:12.5px;color:var(--ink-muted)}
+.dim-mini-top b{font-family:var(--mono);font-size:13.5px;font-weight:500;color:var(--ink)}
+.dim-mini-top b small{font-size:11px;color:var(--ink-muted);font-weight:400}
+.bar{height:5px;margin-top:7px;border-radius:99px;background:var(--paper-2);overflow:hidden}
+.bar i{display:block;height:100%;width:100%;border-radius:inherit;background:var(--bar,var(--accent-ink));transform-origin:left;transform:scaleX(var(--p,0));animation:barIn .8s var(--delay,0ms) var(--ease-out) both}
+
+/* actions */
+.action-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+.text-action{
+  min-height:44px;display:inline-flex;align-items:center;gap:6px;
+  font-size:13.5px;font-weight:600;color:var(--ink);
+}
+.text-action:hover{color:var(--accent-ink)}
+.text-action svg{width:16px;height:16px;transition:transform .18s var(--ease)}
+.text-action:hover svg{transform:translateX(2px)}
+.text-action.accent{color:var(--accent-ink)}
+.appeal-line{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;
+  min-height:44px;margin-top:3px;padding:0 2px;text-align:left;font-size:13px;color:var(--ink-muted);
+}
+.appeal-line b{color:var(--ink);font-weight:550}
+.appeal-line svg{width:15px;height:15px;flex:0 0 auto}
+.appeal-line:hover b{text-decoration:underline;text-underline-offset:3px}
+
+/* tabs */
+.skel-wrap{padding:26px 20px;display:grid;gap:14px}
+.skel-bar{height:14px;border-radius:7px;background:color-mix(in srgb,var(--ink) 10%,transparent);animation:skelPulse 1.1s ease-in-out infinite}
+.skel-bar.w60{width:60%}.skel-bar.w40{width:40%}
+.skel-card{height:180px;border-radius:20px;background:color-mix(in srgb,var(--ink) 8%,transparent);animation:skelPulse 1.1s ease-in-out infinite}
+@keyframes skelPulse{0%,100%{opacity:.55}50%{opacity:1}}
+.tabbar{
+  position:absolute;left:50%;transform:translateX(-50%);
+  bottom:calc(10px + env(safe-area-inset-bottom));
+  width:min(calc(100% - 44px), 330px);
+  display:grid;grid-template-columns:repeat(5,1fr);
+  padding:3px;border-radius:22px;z-index:9;
+  background:oklch(0.17 0.018 200 / .93);border:1px solid oklch(0.94 0.006 180 / .10);
+  box-shadow:0 14px 34px oklch(0.1 0.02 200 / .42), 0 1px 0 oklch(0.94 0.006 180 / .08) inset;
+  backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);
+}
+.tab-ind{
+  position:absolute;top:6px;left:5px;width:calc((100% - 10px)/5);height:calc(100% - 12px);
+  border-radius:12px;pointer-events:none;z-index:0;
+  background:oklch(0.62 0.11 168 / .24);
+  box-shadow:inset 0 0 0 1px oklch(0.72 0.10 168 / .26), 0 2px 10px oklch(0.08 0.01 200 / .28);
+  transition:transform .34s cubic-bezier(.22,.9,.24,1);
+  will-change:transform;
+}
+.tabbar button{
+  position:relative;z-index:1;
+  min-height:44px;padding:1px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  border-radius:13px;color:oklch(0.94 0.006 180 / .55);font-size:11px;line-height:1.1;letter-spacing:.02em;
+  transition:color .22s var(--ease),transform .22s var(--ease);
+}
+.tabbar button:hover{color:oklch(0.94 0.006 180 / .82)}
+.tabbar button.is-active{color:oklch(0.92 0.075 168);font-weight:600}
+.tabbar button.is-active svg{stroke-width:2}
+.tabbar svg{width:19px;height:19px;transition:transform .26s cubic-bezier(.22,.9,.24,1)}
+.tabbar button.is-active svg{transform:scale(1.08)}
+
+/* login */
+.login-back{margin-top:auto;padding-top:18px;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-muted);text-decoration:none;transition:color .2s var(--ease)}
+.login-back:hover{color:var(--accent-ink)}
+.login{padding:14px 22px 26px;display:flex;flex-direction:column;min-height:100%}
+.login-brand{display:flex;align-items:center;gap:11px;color:var(--ink)}
+.login-brand .mark{
+  width:44px;height:44px;border-radius:50%;border:1px solid var(--line-strong);
+  display:grid;place-items:center;color:var(--accent-ink);background:var(--surface);
+}
+.login-brand .mark svg{width:23px;height:23px}
+.login-brand b{display:block;font-size:14px;letter-spacing:.01em}
+.login-brand span{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;color:var(--ink-muted);margin-top:3px}
+.login h2{margin-top:54px;font-size:36px;line-height:1.08;letter-spacing:-.06em}
+.login .lead{margin-top:13px;font-size:14px;line-height:1.7;color:var(--ink-muted);max-width:26ch}
+.login-form{margin-top:32px;display:flex;flex-direction:column;gap:15px}
+.field{display:flex;flex-direction:column;gap:7px}
+.field label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:550;color:var(--ink-2)}
+.field label span{font-family:var(--mono);font-size:11px;font-weight:400;color:var(--ink-muted)}
+.field input,.field select,.field textarea{
+  width:100%;min-height:50px;padding:0 14px;border:1px solid var(--line-strong);border-radius:13px;
+  background:var(--surface);color:var(--ink);font-size:15px;outline:none;
+  transition:border-color .18s var(--ease),box-shadow .18s var(--ease),background .18s var(--ease);
+}
+.field textarea{min-height:104px;padding:12px 14px;resize:none;line-height:1.6}
+.field input:hover,.field select:hover,.field textarea:hover{border-color:var(--ink-muted)}
+.field input:focus,.field select:focus,.field textarea:focus{
+  border-color:var(--accent-ink);background:var(--paper);
+  box-shadow:0 0 0 3px oklch(0.81 0.085 180 / .22);
+}
+.field input[aria-invalid="true"],.field select[aria-invalid="true"]{border-color:var(--risk);box-shadow:0 0 0 3px oklch(0.49 0.115 28 / .12)}
+.form-error{font-size:12px;line-height:1.5;color:var(--risk);margin-top:-3px}
+.form-hint{font-size:12px;line-height:1.55;color:var(--ink-muted)}
+.login-note{margin-top:auto;padding-top:22px;font-size:11.5px;line-height:1.65;color:var(--ink-muted)}
+.login-note b{color:var(--ink-2)}
+
+/* buttons */
+.btn{
+  width:100%;min-height:50px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  border-radius:14px;font-size:15px;font-weight:600;letter-spacing:.005em;
+  transition:background .18s var(--ease),color .18s var(--ease),border-color .18s var(--ease),transform .08s var(--ease);
+}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:var(--ink);color:var(--paper);border:1px solid var(--ink)}
+.btn-primary:hover{background:var(--accent-ink);border-color:var(--accent-ink);color:var(--paper)}
+.btn-secondary{background:transparent;color:var(--ink);border:1px solid var(--line-strong)}
+.btn-secondary:hover{background:var(--paper-2);border-color:var(--ink)}
+.btn:disabled{opacity:.48;cursor:not-allowed;transform:none}
+.btn-sm{min-height:44px;font-size:13.5px;border-radius:12px}
+.link-button{min-height:44px;padding:0 4px;font-size:12px;color:var(--ink-muted);text-decoration:underline;text-underline-offset:3px}
+.link-button:hover{color:var(--ink)}
+
+/* gauge */
+.gauge-card{
+  position:relative;margin-top:2px;padding:16px 18px 8px;border-radius:24px;
+  background:var(--ink);color:var(--paper);overflow:hidden;
+  animation:cardIn .4s var(--ease-out) both;
+}
+.gauge-card::after{
+  content:"";position:absolute;left:50%;bottom:-118px;width:320px;height:320px;transform:translateX(-50%);
+  border:1px solid oklch(0.96 0.006 90 / .08);border-radius:50%;pointer-events:none;
+}
+.gauge-wrap{position:relative;width:100%;max-width:260px;margin:0 auto;z-index:1}
+.gauge{width:100%;height:auto;overflow:visible}
+.gauge-track{fill:none;stroke:oklch(0.96 0.006 90 / .14);stroke-width:12;stroke-linecap:round}
+.gauge-fill{
+  fill:none;stroke:var(--accent);stroke-width:12;stroke-linecap:round;
+  stroke-dasharray:100;stroke-dashoffset:100;
+  animation:gaugeIn 1s .12s var(--ease-out) forwards;
+}
+@keyframes gaugeIn{to{stroke-dashoffset:var(--off,50)}}
+.gauge-score{font-family:var(--mono);font-size:55px;fill:var(--paper);letter-spacing:-.08em}
+.gauge-level{font-size:13px;fill:oklch(0.96 0.006 90 / .7);letter-spacing:.02em}
+.gauge-minmax{display:flex;justify-content:space-between;padding:0 8px;margin-top:-3px;font-family:var(--mono);font-size:11px;opacity:.62}
+.detail-meta{display:flex;justify-content:space-between;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid oklch(0.96 0.006 90 / .14);font-family:var(--mono);font-size:11.5px;opacity:.72}
+
+/* dimension details */
+.dim-list{margin-top:12px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:4px 16px}
+.dim-row{padding:13px 0;border-bottom:1px solid var(--line)}
+.dim-row:last-child{border-bottom:0}
+.dim-row-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.dim-row-top .name{font-size:13.5px;font-weight:600;color:var(--ink)}
+.dim-row-top .val{font-family:var(--mono);font-size:14px;color:var(--ink)}
+.dim-row-top .val small{font-size:11px;color:var(--ink-muted);font-weight:400}
+.dim-row .bar{height:6px;margin-top:8px}
+.dim-row .note{margin-top:6px;font-size:11px;line-height:1.5;color:var(--ink-muted)}
+
+/* deduction */
+.block-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:22px 0 9px}
+.block-head h3{font-size:16px;letter-spacing:-.03em}
+.block-head span{font-family:var(--mono);font-size:11.5px;color:var(--ink-muted);white-space:nowrap}
+.deduct-group{border-top:1px solid var(--line-strong)}
+.deduct-group:last-child{border-bottom:1px solid var(--line-strong)}
+.deduct-group summary{
+  min-height:50px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  cursor:pointer;list-style:none;user-select:none;
+}
+.deduct-group summary::-webkit-details-marker{display:none}
+.deduct-group summary .g-name{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600}
+.deduct-group summary .g-name svg{width:14px;height:14px;color:var(--ink-muted);transition:transform .2s var(--ease)}
+.deduct-group[open] summary .g-name svg{transform:rotate(90deg)}
+.deduct-group summary .g-score{font-family:var(--mono);font-size:12px;color:var(--ink-muted)}
+.deduct-group summary .g-score b{color:var(--ink);font-weight:500}
+.deduct-rows{padding:0 0 6px 22px}
+.deduct-item{
+  width:100%;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  text-align:left;border-top:1px solid var(--line);font-size:13px;color:var(--ink-2);
+}
+.deduct-item:hover{color:var(--ink)}
+.deduct-item b{font-family:var(--mono);font-size:12.5px;color:var(--risk);font-weight:500;white-space:nowrap}
+.deduct-item.is-hint b{color:var(--low)}
+.deduct-item .caret{width:13px;height:13px;color:var(--ink-muted);margin-left:auto;flex:0 0 auto;transition:transform .2s var(--ease)}
+.deduct-item[aria-expanded="true"] .caret{transform:rotate(180deg)}
+.event-detail{margin:0 0 8px 0;padding:11px 12px;border-radius:11px;background:var(--paper-2);font-size:12px;line-height:1.65;color:var(--ink-2)}
+.event-detail .mono{display:block;margin-bottom:3px;font-size:11px;color:var(--ink-muted)}
+.event-detail b{font-weight:600;color:var(--ink)}
+.empty-inline{padding:18px 4px 20px;font-size:12.5px;line-height:1.65;color:var(--ink-muted)}
+
+/* suggestions */
+.suggest-card{margin-top:20px;padding:17px;border-radius:20px;background:var(--ink);color:var(--paper)}
+.suggest-card h3{font-size:16px;letter-spacing:-.03em}
+.suggest-card .sub{margin-top:4px;font-size:11px;color:oklch(0.96 0.006 90 / .62)}
+.suggest-list{margin-top:13px;display:flex;flex-direction:column;gap:12px}
+.suggest-list li{display:grid;grid-template-columns:24px 1fr;gap:10px;font-size:13px;line-height:1.6}
+.suggest-list .idx{font-family:var(--mono);font-size:10.5px;color:var(--accent);padding-top:2px}
+.appeal-cta{margin-top:14px;padding:15px 16px;border:1px solid var(--line-strong);border-radius:18px;background:var(--surface)}
+.appeal-cta p{font-size:12.5px;line-height:1.6;color:var(--ink-muted)}
+.appeal-cta b{color:var(--ink)}
+.appeal-cta .btn{margin-top:11px}
+
+/* appeal */
+.notice{
+  display:flex;gap:10px;padding:13px 14px;border-radius:16px;background:var(--accent-pale);
+  color:var(--ink-2);font-size:12.5px;line-height:1.6;
+}
+.notice svg{width:18px;height:18px;flex:0 0 auto;color:var(--accent-ink);margin-top:1px}
+.notice b{color:var(--ink)}
+.form-block{margin-top:18px}
+.step-label{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-size:12.5px;font-weight:600;color:var(--ink)}
+.step-label i{
+  width:21px;height:21px;display:grid;place-items:center;border-radius:50%;
+  background:var(--ink);color:var(--paper);font-family:var(--mono);font-size:10px;font-style:normal;
+}
+.reason-list{display:flex;flex-direction:column;gap:8px}
+.reason{
+  width:100%;min-height:52px;display:grid;grid-template-columns:20px 1fr;align-items:center;gap:11px;
+  padding:8px 13px;border:1px solid var(--line-strong);border-radius:13px;background:var(--surface);
+  text-align:left;transition:border-color .18s var(--ease),background .18s var(--ease);
+}
+.reason:hover{border-color:var(--ink-muted);background:var(--paper-2)}
+.reason .dot{width:16px;height:16px;border-radius:50%;border:1px solid var(--ink-muted);position:relative}
+.reason.is-on{border-color:var(--accent-ink);background:var(--accent-pale)}
+.reason.is-on .dot{border-color:var(--accent-ink)}
+.reason.is-on .dot::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--accent-ink)}
+.reason > span:last-child{display:block;min-width:0}
+.reason b{display:block;font-size:13px;font-weight:600}
+.reason > span:last-child > span{display:block;margin-top:2px;font-size:11.5px;color:var(--ink-muted)}
+.textarea-wrap{position:relative}
+.counter{position:absolute;right:12px;bottom:9px;font-family:var(--mono);font-size:11px;color:var(--ink-muted);pointer-events:none}
+.success{
+  display:flex;gap:9px;margin-top:14px;padding:12px 13px;border-radius:14px;background:var(--success-pale);
+  color:oklch(0.34 0.055 155);font-size:12.5px;line-height:1.55;
+}
+.success svg{width:18px;height:18px;flex:0 0 auto}
+.appeal-list{margin-top:24px}
+.appeal-item{padding:14px 0;border-top:1px solid var(--line)}
+.appeal-item:last-child{border-bottom:1px solid var(--line)}
+.appeal-item-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.appeal-item-top b{font-size:13px;font-weight:600}
+.appeal-item p{margin-top:4px;font-size:12px;line-height:1.55;color:var(--ink-muted)}
+.status-pill{
+  display:inline-flex;align-items:center;min-height:24px;padding:0 8px;border-radius:99px;
+  font-size:11px;font-weight:600;white-space:nowrap;
+}
+.status-pill.pending{background:var(--warn-pale);color:oklch(0.39 0.085 68)}
+.status-pill.approved{background:var(--success-pale);color:oklch(0.34 0.055 155)}
+.status-pill.rejected{background:var(--risk-pale);color:oklch(0.39 0.1 28)}
+.resolution{margin-top:8px;padding:9px 10px;border-radius:9px;background:var(--paper-2);font-size:11.5px;line-height:1.55;color:var(--ink-2)}
+
+/* helmet */
+.helmet-hero{margin-top:6px;padding:24px 20px 20px;border-radius:24px;background:var(--ink);color:var(--paper);text-align:center}
+.helmet-ring{
+  --ring:42.8%;width:190px;height:190px;margin:0 auto;border-radius:50%;position:relative;
+  background:conic-gradient(var(--accent) var(--ring),oklch(0.96 0.006 90 / .12) 0);
+  display:grid;place-items:center;animation:ringIn .9s var(--ease-out) both;
+}
+@keyframes ringIn{from{opacity:0;transform:scale(.9) rotate(-12deg)}to{opacity:1;transform:none}}
+.helmet-ring::before{content:"";position:absolute;inset:13px;border-radius:50%;background:var(--ink)}
+.helmet-center{position:relative;z-index:1}
+.helmet-center b{display:block;font-family:var(--mono);font-size:64px;line-height:.9;letter-spacing:-.08em}
+.helmet-center b small{font-size:15px;letter-spacing:0;margin-left:4px;opacity:.65}
+.helmet-center span{display:block;margin-top:8px;font-size:11.5px;opacity:.68}
+.helmet-hero h3{margin-top:18px;font-size:20px;letter-spacing:-.03em}
+.helmet-hero p{margin:8px auto 0;max-width:27ch;font-size:12.5px;line-height:1.6;color:oklch(0.96 0.006 90 / .7)}
+.helmet-btn{margin-top:16px;background:var(--accent);border-color:var(--accent);color:var(--bg)}
+.helmet-btn:hover{background:var(--paper);border-color:var(--paper);color:var(--bg)}
+.helmet-btn.is-done{background:oklch(0.96 0.006 90 / .12);border-color:oklch(0.96 0.006 90 / .2);color:var(--paper)}
+.streak-track{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:16px}
+.streak-track span{height:5px;border-radius:99px;background:oklch(0.96 0.006 90 / .16)}
+.streak-track span.on{background:var(--accent)}
+.streak-label{display:flex;justify-content:space-between;margin-top:7px;font-family:var(--mono);font-size:10.5px;opacity:.62}
+.disclaimer{margin-top:14px;padding:14px 15px;border:1px solid var(--line-strong);border-radius:16px;font-size:12px;line-height:1.65;color:var(--ink-muted);background:var(--surface)}
+.disclaimer b{color:var(--ink)}
+.safety-note{margin-top:10px;padding:0 4px;font-size:12px;line-height:1.7;color:var(--ink-muted)}
+.safety-note b{color:var(--ink-2)}
+
+/* states */
+.skeleton{padding:20px 18px}
+.sk{background:var(--paper-2);border-radius:12px;position:relative;overflow:hidden}
+.sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,oklch(0.96 0.006 90 / .7),transparent);animation:shimmer 1.35s infinite}
+@keyframes shimmer{to{transform:translateX(100%)}}
+.sk.kicker{width:92px;height:11px}.sk.title{width:64%;height:28px;margin-top:10px}.sk.big{height:236px;margin-top:20px;border-radius:24px}
+.sk.line{height:52px;margin-top:12px}.sk.half{width:65%;height:12px;margin-top:16px}
+.state-card{margin-top:60px;padding:28px 22px;border:1px solid var(--line-strong);border-radius:24px;background:var(--surface);text-align:center}
+.state-icon{width:54px;height:54px;margin:0 auto;border-radius:50%;display:grid;place-items:center;background:var(--paper-2);color:var(--ink-2)}
+.state-icon svg{width:25px;height:25px}
+.state-card h2{margin-top:16px;font-size:22px;letter-spacing:-.04em}
+.state-card p{margin:8px auto 0;max-width:25ch;font-size:12.5px;line-height:1.65;color:var(--ink-muted)}
+.state-card .btn{max-width:220px;margin:18px auto 0}
+
+/* toast */
+.toast{
+  position:absolute;z-index:30;left:18px;right:18px;bottom:78px;padding:11px 14px;
+  border-radius:13px;background:var(--ink);color:var(--paper);font-size:12.5px;line-height:1.5;
+  box-shadow:0 16px 34px oklch(0.12 0.02 200 / .24);
+  animation:toastIn .22s var(--ease-out) both;
+}
+@keyframes toastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* responsive */
+@media (max-width:900px){
+  body{background:var(--paper)}
+  body::before{display:none}
+  .stage{display:block;width:100%;min-height:100dvh;padding:0}
+  .stage-intro{display:none}
+  .phone-wrap{display:block}
+  .phone-caption{display:none}
+  .phone{width:100%;height:100dvh;padding:0;border:0;border-radius:0;box-shadow:none;background:var(--paper)}
+  .phone::before{display:none}
+  .phone-screen{height:100%;border:0;border-radius:0}
+  .statusbar{padding-top:calc(7px + env(safe-area-inset-top))}
+  .screen{padding-left:20px;padding-right:20px}
+  .tabbar{padding-bottom:calc(5px + env(safe-area-inset-bottom))}
+}
+@media (max-width:420px){
+  .score-num{font-size:78px}
+  .login h2{font-size:33px}
+  .dim-grid{gap:12px 12px}
+  .score-card{padding:19px 18px 17px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;animation-delay:0ms!important;transition-duration:.001ms!important}
+  .bar i,.score-rule i{transform:scaleX(var(--p,0))!important}
+  .gauge-fill{stroke-dashoffset:var(--off,50)!important}
+}
+@media print{
+  body{background:var(--paper);color:var(--ink)}
+  .stage-intro,.phone-caption,.tabbar{display:none!important}
+  .stage{display:block;padding:0}
+  .phone{width:390px;height:auto;box-shadow:none;border:0;padding:0}
+  .phone-screen{border:0}
+  .phone-body{overflow:visible}
+}
+
+/* ── R6 骑行采集（真实传感器） ── */
+.collect-hero{padding:2px 0 0}
+.perm{border:1px solid var(--line);border-radius:16px;background:var(--paper-2);padding:14px 15px;margin-top:10px;display:flex;align-items:center;gap:12px}
+.perm .ico{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:rgba(20,50,45,.07);flex:0 0 auto}
+.perm .ico svg{width:18px;height:18px}
+.perm .txt{min-width:0;flex:1}
+.perm .txt b{display:block;font-size:13px;font-weight:600}
+.perm .txt span{display:block;font-size:11.5px;line-height:1.55;color:var(--ink-muted);margin-top:3px}
+.chip-state{font-size:10.5px;font-family:var(--mono);padding:3px 8px;border-radius:999px;background:rgba(20,50,45,.08);color:var(--ink-2);white-space:nowrap}
+.chip-state.on{background:rgba(63,111,102,.16);color:#2f6f68}
+.chip-state.deny{background:rgba(176,72,63,.14);color:#a5443a}
+.live-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.live{border:1px solid var(--line);border-radius:14px;padding:12px 13px;background:var(--paper-2)}
+.live b{display:block;font-family:var(--mono);font-size:21px;letter-spacing:-.02em;line-height:1.1}
+.live b small{font-size:11px;color:var(--ink-muted);margin-left:3px;font-family:var(--sans)}
+.live span{display:block;font-size:11px;color:var(--ink-muted);margin-top:5px}
+.ev-log{margin-top:16px}
+.ev-log h4{font-size:12px;font-weight:600;color:var(--ink-2);display:flex;justify-content:space-between;align-items:center}
+.ev-log ul{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.ev-log li{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--paper-2);display:flex;justify-content:space-between;gap:10px;font-size:12px;line-height:1.5}
+.ev-log li b{font-weight:600}
+.ev-log li span{color:var(--ink-muted);font-family:var(--mono);font-size:11px;white-space:nowrap}
+.collect-actions{display:flex;gap:10px;margin-top:16px}
+.collect-actions .btn{flex:1}
+.cam-wrap{margin-top:14px;border-radius:16px;overflow:hidden;position:relative;background:#0f2422;aspect-ratio:4/3;max-height:260px;display:grid;place-items:center}
+.cam-wrap video,.cam-wrap canvas{width:100%;height:100%;object-fit:cover;display:block}
+.cam-hint{position:absolute;inset:auto 0 0 0;padding:10px 12px;background:linear-gradient(transparent,rgba(8,24,22,.82));color:#e8f4f1;font-size:11.5px;line-height:1.5}
+.cam-empty{color:#9fc0ba;font-size:12px;text-align:center;padding:0 20px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="stage">
+  <aside class="stage-intro" aria-label="骑手端界面索引">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 16.5a7 7 0 1 1 14 0"/><path d="M8.5 16.5a3.5 3.5 0 0 1 7 0"/><path d="M12 16.5 15 8"/><circle cx="12" cy="16.5" r="1.4" fill="currentColor" stroke="none"/>
+        </svg>
+      </span>
+      <div><div class="brand-name">安骑链 SafeRide</div><div class="brand-sub">RIDER / 2026.11.30</div></div>
+    </div>
+    <div class="stage-copy">
+      <p class="stage-eyebrow">我的安全状态</p>
+      <h1>先给结论，<span>再给依据。</span></h1>
+      <p class="stage-lead">每一分都能追到一条事件；觉得判错了，可以申诉复核。状态只给你自己看。</p>
+    </div>
+    <nav class="stage-nav" aria-label="骑手端界面">
+      <button type="button" data-screen="login"><span class="n">R1</span><span class="t">登录</span><span class="a">→</span></button>
+      <button type="button" data-screen="home" class="is-active"><span class="n">R2</span><span class="t">首页安全卡</span><span class="a">→</span></button>
+      <button type="button" data-screen="detail"><span class="n">R3</span><span class="t">安全状态详情</span><span class="a">→</span></button>
+      <button type="button" data-screen="appeal"><span class="n">R4</span><span class="t">申诉复核</span><span class="a">→</span></button>
+      <button type="button" data-screen="helmet"><span class="n">R5</span><span class="t">头盔自查</span><span class="a">→</span></button>
+    </nav>
+    <dl class="stage-meta">
+      <div><dt>当前样本</dt><dd id="metaRider">王*<small>· 中心城</small></dd></div>
+      <div><dt>安全分</dt><dd id="metaScore">50<small>/ 100</small></dd></div>
+      <div><dt>数据日期</dt><dd>11-30</dd></div>
+      <div><dt>头盔自查</dt><dd id="metaHelmet">3<small>天</small></dd></div>
+    </dl>
+  </aside>
+
+  <div class="phone-wrap">
+    <div class="phone" data-od-id="rider-phone">
+      <div class="phone-screen" id="phoneScreen">
+        <div class="statusbar" aria-hidden="true">
+          <span>9:41</span>
+          <span class="sig"><span class="bars"><i></i><i></i><i></i></span><span class="battery"></span></span>
+        </div>
+        <div class="phone-body" id="phoneBody" role="main" aria-label="骑手端应用"></div>
+      </div>
+    </div>
+    <div class="phone-caption"><i aria-hidden="true"></i><b id="screenCode">R2</b><span id="screenName">首页安全卡</span><span>· 390 × 780</span></div>
+  </div>
+</div>
+
+<noscript>
+  <p style="padding:24px;color:oklch(0.96 0.006 90);font-family:sans-serif">需要启用 JavaScript 才能查看可交互原型。</p>
+</noscript>
+
+<script src="../engine.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  const STATIONS = { center:'XX站·中心城', high:'XX站·高新' };
+  const LEVEL_CLASS = {
+    '优秀':'good','良好':'good','注意':'warn','高风险':'risk','样本不足':'low'
+  };
+
+  // ── 数据层：全部来自 ../engine.js（与 App 内同一套评分规则、同一份本地库）
+  // 原来是写死的演示快照，现在每次渲染前从引擎快照同步；写操作走引擎后重新同步。
+  let RIDERS = {};
+  let DEDUCTS = {};
+  let EVENTS = {};
+  let HINTS = [];
+  let APPEALS = [];
+  let HELMET = {};
+  const ENGINE = window.SafeRide || null;
+
+  function toDeducts(r){
+    const out = {};
+    Object.keys(r.deducts || {}).forEach(k => {
+      const d = r.deducts[k];
+      out[k] = { label:d.label, score:d.score, max:d.max, note:d.note, rows:(d.rows || []).map(x => ({ label:x.label, v:Math.abs(Number(x.v) || 0) })) };
+    });
+    return out;
+  }
+
+  function syncEngine(){
+    if(!ENGINE || !ENGINE.data) return;
+    const data = ENGINE.data;
+    RIDERS = {};
+    data.riderList.forEach(r => {
+      RIDERS[r.id] = { id:r.id, name:r.name, station:r.station, score:r.score, level:r.level,
+        note:r.note, date:r.date, eventCount:r.eventCount, dims:r.dims, dimNotes:r.dimNotes,
+        suggestions:r.suggestions, events:r.events, deducts:r.deducts||{}, helmet:r.helmet||null };
+    });
+    const cur = RIDERS[state.currentRider] ? state.currentRider : (data.riderList[0] ? data.riderList[0].id : undefined);
+    if(cur) state.currentRider = cur;
+    const r = RIDERS[cur] || { events:[] };
+    DEDUCTS = toDeducts(r);
+    EVENTS = {};
+    (r.events || []).forEach(e => { EVENTS[e.id] = { id:e.id, label:e.label, ts:e.ts, speed:e.speed, confidence:e.confidence, deduction:e.deduction, status:e.status, note:e.note }; });
+    HINTS = (r.events || []).filter(e => !(Number(e.deduction) > 0)).map(e => EVENTS[e.id] || e);
+    APPEALS = (r.appeals || []).map(a => ({ id:a.appeal_id, rider:a.rider_id, event:a.event_id, label:a.label || '事件',
+      reason:a.reason, note:a.note, status:a.status, created_at:a.created_at,
+      original_deduction:a.original_deduction, deduction:a.deduction, resolution:a.resolution || '' }));
+    const h = r.helmet || { checked:false, streak:0 };
+    HELMET = {};
+    if(cur) HELMET[cur] = { checked:h.checked, streak:h.streak };
+  }
+
+  function restoreHelmet(){
+    try{
+      const saved = JSON.parse(localStorage.getItem('saferide.rider.helmet') || 'null');
+      if(!saved || typeof saved !== 'object') return;
+      Object.keys(saved).forEach(id => {
+        if(HELMET[id] && typeof saved[id].streak === 'number'){
+          HELMET[id].checked = Boolean(saved[id].checked);
+          HELMET[id].streak = Math.max(0, saved[id].streak);
+        }
+      });
+    }catch(e){}
+  }
+
+  function persistHelmet(){
+    try{ localStorage.setItem('saferide.rider.helmet', JSON.stringify(HELMET)); }catch(e){}
+  }
+
+  const SCREEN_META = {
+    login:['R1','登录'],home:['R2','首页安全卡'],detail:['R3','安全状态详情'],appeal:['R4','申诉复核'],helmet:['R5','头盔自查'],collect:['R6','骑行采集']
+  };
+
+  const defaultState = {
+    screen:'login', currentRider:'r_wang', station:'center',
+    status:'normal', loginStation:'center', loginError:'', loginPhone:'13800000000', loginCode:'',
+    selectedEvent:'ev1', appealReason:'事件误判', appealNote:'', appealSuccess:false, appealError:'',
+    expandedEvent:null, toast:'', helmetCheckedFor:null,
+    collectRunning:false, collectPaused:false, permGeo:'idle', permMotion:'idle', liveSpeed:null, liveAcc:null, liveAccPeak:0,
+    liveAccuracy:null, collectStartedAt:null, candidates:[], collectError:'', camOn:false, camError:''
+  };
+
+  let state = {...defaultState};
+  let toastTimer = null;
+
+  const $ = (s,root=document) => root.querySelector(s);
+  const $$ = (s,root=document) => Array.from(root.querySelectorAll(s));
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const rider = id => RIDERS[id] || RIDERS.r_wang;
+  const fmtDate = iso => iso ? iso.slice(5,10).replace('-','-') : '—';
+  const fmtTime = iso => iso ? iso.slice(11,16) : '—';
+  const fmtDateTime = iso => iso ? iso.slice(5,10).replace('-','-') + ' ' + iso.slice(11,16) : '—';
+  const levelClass = level => LEVEL_CLASS[level] || 'low';
+  const scoreText = score => score == null ? '——' : String(score);
+  const dimLabel = {behavior:'行为安全',fatigue:'疲劳健康',trend:'风险趋势',stability:'骑行稳定'};
+
+  function param(name){
+    const v = new URLSearchParams(location.search).get(name);
+    return v == null ? '' : v;
+  }
+
+  function hydrateFromURL(){
+    const screen = param('screen');
+    if(SCREEN_META[screen]) state.screen = screen;
+    const rid = param('rider');
+    if(RIDERS[rid]) { state.currentRider = rid; state.station = RIDERS[rid].station; }
+    const st = param('station');
+    if(STATIONS[st]) state.station = st;
+    const status = param('state');
+    if(['loading','empty','error','offline','normal'].includes(status)) state.status = status;
+    if(!navigator.onLine && state.status === 'normal') state.status = 'offline';
+    if(param('screen') === 'login') state.screen = 'login';
+  }
+
+  function applySession(){
+    if(param('screen')) return;                       // 带参数的调试入口听参数的
+    try{
+      const sess = localStorage.getItem('saferide.rider.session');
+      if(!sess || !RIDERS[sess]){ state.screen = 'login'; return; }
+      state.currentRider = sess;
+      state.station = RIDERS[sess].station;
+      state.loginStation = RIDERS[sess].station;
+      state.screen = state.screen === 'login' ? 'home' : state.screen;
+    }catch(e){}
+  }
+
+  function save(){
+    try{ localStorage.setItem('saferide.rider.screen', state.screen); localStorage.setItem('saferide.rider.last', state.currentRider); }catch(e){}
+  }
+
+  function restore(){
+    try{
+      // 会话：登录过才直接进主界面，否则每次开屏都落在登录页（选端 → 登录 → 主界面）
+      const sess = localStorage.getItem('saferide.rider.session');
+      const hasSession = !!(sess && RIDERS[sess]);
+      if(hasSession){ state.currentRider = sess; state.station = RIDERS[sess].station; state.loginStation = RIDERS[sess].station; }
+      if(!param('screen') && hasSession){
+        const s = localStorage.getItem('saferide.rider.screen');
+        if(SCREEN_META[s] && s !== 'login') state.screen = s;
+        else state.screen = 'home';
+      }
+      if(!param('rider')){
+        const r = localStorage.getItem('saferide.rider.last');
+        if(RIDERS[r]) { state.currentRider = r; state.station = RIDERS[r].station; state.loginStation = RIDERS[r].station; }
+      }
+    }catch(e){}
+  }
+
+  function nav(screen){
+    if(!SCREEN_META[screen]) return;
+    state.screen = screen;
+    state.appealError = '';
+    state.appealSuccess = false;
+    if(state.status === 'error' || state.status === 'empty') state.status = 'normal';
+    save();
+    renderPhone();
+    window.scrollTo({top:0, behavior:'smooth'});
+  }
+
+  function levelPill(level){
+    return '<span class="level-pill"><i aria-hidden="true"></i>' + esc(level) + '</span>';
+  }
+
+  function placeTabInd(screen, dragPx, animate){
+    const nav = $('.tabbar', document.getElementById('phoneScreen'));
+    const ind = nav ? $('.tab-ind', nav) : null;
+    if(!ind) return;
+    const idx = Math.max(0, TAB_ORDER.indexOf(screen));
+    const drag = Number(dragPx) || 0;
+    if(animate === false) ind.style.transition = 'none';
+    else ind.style.transition = '';
+    ind.style.transform = drag
+      ? 'translateX(' + idx + '00%) translateX(' + drag.toFixed(1) + 'px)'
+      : 'translateX(' + idx + '00%)';
+  }
+
+  function statusBarTabs(){
+    const items = [
+      ['home','首页','<path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-6h5v6"/>'],
+      ['detail','详情','<path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 15 4-4 3 2 5-6"/>'],
+      ['appeal','申诉','<path d="M21 11.5a8.4 8.4 0 0 1-9 8.5 9.7 9.7 0 0 1-3.2-.7L3 21l1.7-4.6A8.4 8.4 0 1 1 21 11.5Z"/><path d="M8 11h8M8 14h5"/>'],
+      ['helmet','头盔','<path d="M4.5 14a7.5 7.5 0 0 1 15 0v3.5a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2Z"/><path d="M4.5 14h15"/><path d="M8 14v4.5M16 14v4.5"/>'],
+      ['collect','采集','<path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.2"/><path d="M12 17.5v-3"/>']
+    ];
+    return '<nav class="tabbar" aria-label="骑手端主导航"><i class="tab-ind" aria-hidden="true"></i>' + items.map(([id,label,path]) =>
+      '<button type="button" data-nav="' + id + '"' + (state.screen === id ? ' class="is-active" aria-current="page"' : '') + '>' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>' +
+      '<span>' + label + '</span></button>'
+    ).join('') + '</nav>';
+  }
+
+  function offlineBanner(flat){
+    if(state.status !== 'offline') return '';
+    return '<div class="offline"' + (flat ? ' style="margin:0 0 14px"' : '') + ' role="status"><i aria-hidden="true"></i><span>离线快照 · 数据可能不是最新的</span></div>';
+  }
+
+  function head(title, sub, withAvatar){
+    return '<div class="app-head"><div>' +
+      (sub ? '<div class="kicker">' + esc(sub) + '</div>' : '') +
+      '<h2>' + esc(title) + '</h2></div>' +
+      (withAvatar ? '<button class="avatar" type="button" data-action="logout" aria-label="切换演示账号">' + esc(rider(state.currentRider).name.charAt(0)) + '</button>' : '') +
+      '</div>';
+  }
+
+  function backHead(code, title, right){
+    return '<div class="app-head"><button class="back" type="button" data-nav="home" aria-label="返回首页">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>首页</button>' +
+      '<span class="kicker">' + code + ' / ' + esc(right || '') + '</span></div>' +
+      '<div class="head-row"><h2>' + esc(title) + '</h2><span class="date">2026 · 11 · 30</span></div>';
+  }
+
+  function renderLogin(){
+    const r = rider(state.currentRider);
+    return '<section class="login" data-od-id="rider-login">' + offlineBanner(true) +
+      '<div class="login-brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 16.5a7 7 0 1 1 14 0"/><path d="M8.5 16.5a3.5 3.5 0 0 1 7 0"/><path d="M12 16.5 15 8"/><circle cx="12" cy="16.5" r="1.4" fill="currentColor" stroke="none"/></svg></span><div><b>安骑链 SafeRide</b><span>RIDER SAFETY</span></div></div>' +
+      '<h2>登录你的账号</h2><p class="lead">手机号 + 验证码，进入你的安全状态。</p>' +
+      '<form class="login-form" id="loginForm" novalidate>' +
+        '<div class="field"><label for="phone">手机号 <span>DEMO</span></label><input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" value="' + esc(state.loginPhone) + '" placeholder="请输入手机号" aria-describedby="loginHint"></div>' +
+        '<div class="field"><label for="code">验证码 <span>固定 1234</span></label><input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="4" value="' + esc(state.loginCode) + '" placeholder="4 位验证码"' + (state.loginError ? ' aria-invalid="true" aria-describedby="loginError"' : '') + '></div>' +
+        '<div class="field"><label for="station">站点</label><select id="station" name="station"><option value="center"' + (state.loginStation === 'center' ? ' selected' : '') + '>XX站·中心城</option><option value="high"' + (state.loginStation === 'high' ? ' selected' : '') + '>XX站·高新</option></select></div>' +
+        (state.loginError ? '<div class="form-error" id="loginError" role="alert">' + esc(state.loginError) + '</div>' : '') +
+        '<button class="btn btn-primary" type="submit" data-od-id="rider-login-submit">进入</button>' +
+        '<p class="form-hint" id="loginHint">演示账号 <b>13800000000</b> · 验证码固定 <b>1234</b></p>' +
+      '</form>' +
+      '<a class="login-back" href="../index.html">← 换个身份进入</a>' +
+    '</section>';
+  }
+
+  function renderHome(){
+    const r = rider(state.currentRider);
+    const lc = levelClass(r.level);
+    const total = r.score;
+    const pending = APPEALS.filter(a => a.rider === r.id && a.status === 'pending').length;
+    return '<section class="screen" data-od-id="rider-home">' + offlineBanner() +
+      head('今日安全状态', '早上好，' + r.name, true) +
+      '<article class="score-card is-' + lc + '" data-od-id="rider-score-card">' +
+        '<div class="score-top"><span class="score-label">今日安全分 / DAILY</span>' + levelPill(r.level) + '</div>' +
+        '<div class="score-main"><span class="score-num" data-count="' + (total == null ? '' : total) + '">' + scoreText(total) + '</span><span class="score-unit">/ 100</span></div>' +
+        '<p class="score-note">' + esc(r.note) + '</p>' +
+        '<div class="score-meta"><span>更新于 11-30</span><span>' + (pending ? pending + ' 条申诉待复核' : '今日已更新') + '</span></div>' +
+        '<div class="score-rule" aria-hidden="true"><i style="--p:' + (total == null ? 0 : total / 100) + '"></i></div>' +
+      '</article>' +
+      '<section class="section-card" aria-labelledby="dimTitle">' +
+        '<div class="section-head"><h3 id="dimTitle">四个维度</h3><span>满分 100</span></div>' +
+        '<div class="dim-grid">' + Object.keys(r.dims).map((k,i) => {
+          const v = r.dims[k], max = k === 'behavior' ? 40 : k === 'fatigue' ? 30 : k === 'trend' ? 20 : 10;
+          return '<div class="dim-mini"><div class="dim-mini-top"><span>' + dimLabel[k] + '</span><b>' + v + '<small>/' + max + '</small></b></div><div class="bar"><i style="--p:' + (v/max) + ';--delay:' + (i*60) + 'ms;--bar:' + (k === 'stability' ? 'var(--warn)' : k === 'trend' ? 'var(--low)' : 'var(--accent-ink)') + '"></i></div></div>';
+        }).join('') + '</div>' +
+      '</section>' +
+      '<div class="action-row"><button class="text-action" type="button" data-nav="detail" data-od-id="rider-detail-cta">查看扣分明细 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><button class="text-action accent" type="button" data-nav="appeal">申诉复核</button></div>' +
+      '<button class="appeal-line" type="button" data-nav="collect" data-od-id="rider-collect-entry"><span><b>开始骑行采集</b> 用手机真实定位与加速度</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>' +
+    '</section>';
+  }
+
+  function gauge(r){
+    const total = r.score == null ? 0 : Math.max(0,Math.min(100,r.score));
+    const off = 100 - total;
+    const stroke = levelClass(r.level) === 'risk' ? 'oklch(0.68 0.12 28)' : levelClass(r.level) === 'warn' ? 'oklch(0.77 0.11 75)' : levelClass(r.level) === 'low' ? 'oklch(0.68 0.01 190)' : 'var(--accent)';
+    return '<div class="gauge-card" data-od-id="rider-gauge">' +
+      '<div class="gauge-wrap"><svg class="gauge" viewBox="0 0 240 144" role="img" aria-label="安全分 ' + scoreText(r.score) + '，' + esc(r.level) + '">' +
+        '<path class="gauge-track" d="M28 124a92 92 0 0 1 184 0" pathLength="100"></path>' +
+        '<path class="gauge-fill" style="--off:' + off + ';stroke:' + stroke + '" d="M28 124a92 92 0 0 1 184 0" pathLength="100"></path>' +
+        '<text class="gauge-score" x="120" y="92" text-anchor="middle">' + scoreText(r.score) + '</text>' +
+        '<text class="gauge-level" x="120" y="113" text-anchor="middle">' + esc(r.level) + '</text>' +
+      '</svg></div>' +
+      '<div class="gauge-minmax"><span>0</span><span>50</span><span>100</span></div>' +
+      '<div class="detail-meta"><span>2026-11-30</span><span>满分 100 · 四维合计</span></div></div>';
+  }
+
+  function dimList(r){
+    return '<div class="dim-list">' + Object.keys(r.dims).map((k,i) => {
+      const v = r.dims[k], max = k === 'behavior' ? 40 : k === 'fatigue' ? 30 : k === 'trend' ? 20 : 10;
+      return '<div class="dim-row"><div class="dim-row-top"><span class="name">' + dimLabel[k] + '</span><span class="val">' + v + '<small> / ' + max + '</small></span></div>' +
+        '<div class="bar" aria-hidden="true"><i style="--p:' + (v/max) + ';--delay:' + (i*60) + 'ms;--bar:' + (k === 'stability' ? 'var(--warn)' : k === 'trend' ? 'var(--low)' : 'var(--accent-ink)') + '"></i></div>' +
+        '<p class="note">' + esc(r.dimNotes[k] || '') + '</p></div>';
+    }).join('') + '</div>';
+  }
+
+  function eventDetail(ev){
+    return '<div class="event-detail"><b>' + esc(ev.label) + ' · 代表事件</b>' +
+      '<span class="mono">' + fmtDateTime(ev.ts) + ' · ' + ev.speed.toFixed(1) + ' km/h · 置信度 ' + (ev.confidence === 'high' ? '高' : ev.confidence === 'medium' ? '中' : '低') + '</span>' +
+      esc(ev.note) + '</div>';
+  }
+
+  function deductGroup(key, isOpen){
+    const g = DEDUCTS[key];
+    const rows = g.rows.map(row => {
+      const ev = row.event ? EVENTS[row.event] : null;
+      const expanded = ev && state.expandedEvent === ev.id;
+      return '<button class="deduct-item" type="button" data-action="toggle-event" data-id="' + (ev ? ev.id : '') + '" aria-expanded="' + (expanded ? 'true':'false') + '"' + (ev ? '' : ' disabled') + '>' +
+        '<span>' + esc(row.label) + '</span><b>−' + row.v + '</b>' +
+        (ev ? '<svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>' : '') +
+      '</button>' + (expanded ? eventDetail(ev) : '');
+    }).join('');
+    const empty = !g.rows.length ? '<p class="empty-inline">' + esc(g.note) + '，没有逐条扣分。</p>' : '';
+    return '<details class="deduct-group"' + (isOpen ? ' open' : '') + '><summary><span class="g-name"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>' + esc(g.label) + '</span><span class="g-score"><b>' + g.score + '</b>/' + g.max + '</span></summary><div class="deduct-rows">' + rows + empty + '</div></details>';
+  }
+
+  function hintGroup(){
+    return '<details class="deduct-group"><summary><span class="g-name"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>仅提示 · 不扣分</span><span class="g-score"><b>' + HINTS.length + '</b> 条</span></summary><div class="deduct-rows">' +
+      HINTS.map(ev => {
+        const expanded = state.expandedEvent === ev.id;
+        return '<button class="deduct-item is-hint" type="button" data-action="toggle-event" data-id="' + ev.id + '" aria-expanded="' + (expanded?'true':'false') + '"><span>' + esc(ev.label) + ' · ' + fmtTime(ev.ts) + '</span><b>仅提示</b><svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>' + (expanded ? eventDetail(ev) : '');
+      }).join('') + '</div></details>';
+  }
+
+  function renderDetail(){
+    const r = rider(state.currentRider);
+    const hasFullDetail = r.id === 'r_wang';
+    return '<section class="screen" data-od-id="rider-detail">' + offlineBanner() +
+      backHead('R3','安全状态详情','DETAIL') +
+      gauge(r) + dimList(r) +
+      '<div class="block-head"><h3>扣分明细</h3><span>' + (hasFullDetail ? '2 条仅提示' : '可展开') + '</span></div>' +
+      (hasFullDetail ? ['behavior','fatigue','trend','stability'].map((k,i) => deductGroup(k, i === 0)).join('') + hintGroup() :
+        '<div class="empty-inline" style="border-top:1px solid var(--line-strong);border-bottom:1px solid var(--line-strong)">这位骑手当前没有可展开的扣分明细。四维里为空的维度，表示没有触发扣分事件。</div>') +
+      '<section class="suggest-card" aria-labelledby="suggestTitle"><h3 id="suggestTitle">给你的 3 条建议</h3><p class="sub">来自本周事件，不是评价</p><ol class="suggest-list">' +
+        r.suggestions.slice(0,3).map((s,i) => '<li><span class="idx">0' + (i+1) + '</span><span>' + esc(s) + '</span></li>').join('') +
+      '</ol></section>' +
+      '<div class="appeal-cta"><p><b>觉得判错了？</b> 申诉期间这条扣分暂不生效，复核通过后分数自动回滚。</p><button class="btn btn-secondary btn-sm" type="button" data-nav="appeal">申诉这条 →</button></div>' +
+    '</section>';
+  }
+
+  function appealableEvents(r){
+    return (r.events || []).filter(e => Number(e.deduction) > 0 || e.status === 'appealed');
+  }
+
+  function statusPill(status){
+    const map = {pending:['pending','待复核'],approved:['approved','已通过 · 分数已回滚'],rejected:['rejected','已驳回']};
+    const hit = map[status] || map.pending;
+    return '<span class="status-pill ' + hit[0] + '">' + esc(hit[1]) + '</span>';
+  }
+
+  function renderAppeal(){
+    const r = rider(state.currentRider);
+    const events = appealableEvents(r);
+    const mine = APPEALS.filter(a => a.rider === r.id);
+    const options = events.map(e => '<option value="' + e.id + '"' + (state.selectedEvent === e.id ? ' selected':'') + '>' + esc(e.label) + ' · ' + fmtDateTime(e.ts) + ' · 原扣 ' + Math.abs(e.deduction) + ' 分</option>').join('');
+    return '<section class="screen" data-od-id="rider-appeal">' + offlineBanner() +
+      backHead('R4','申诉复核','APPEAL') +
+      '<div class="notice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span><b>我们不会因为申诉扣你的分。</b><br>申诉期间这条扣分暂不生效，复核通过后自动回滚。</span></div>' +
+      (state.appealSuccess ? '<div class="success" role="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span><b>已提交</b><br>运营会在 1 个工作日内复核，你可以在下面看到进度。</span></div>' : '') +
+      '<form id="appealForm" novalidate>' +
+      '<div class="form-block"><div class="step-label"><i>1</i>选择事件</div>' + (events.length ?
+        '<div class="field"><label for="appealEvent">可申诉事件 <span>' + events.length + ' 条</span></label><select id="appealEvent" name="event">' + options + '</select></div>' :
+        '<div class="empty-inline">还没有可申诉的事件，保持住。</div>') + '</div>' +
+      '<div class="form-block"><div class="step-label" id="reasonLabel"><i>2</i>申诉原因</div><div class="reason-list" role="group" aria-labelledby="reasonLabel">' +
+        [['数据错误','定位或速度不对'],['事件误判','我没这么做'],['特殊情况','避让、施工、临时管制']].map(([value,desc]) =>
+          '<button class="reason' + (state.appealReason === value ? ' is-on':'') + '" type="button" data-action="reason" data-value="' + value + '" aria-pressed="' + (state.appealReason === value ? 'true':'false') + '"><span class="dot" aria-hidden="true"></span><span><b>' + value + '</b><span>' + desc + '</span></span></button>'
+        ).join('') + '</div></div>' +
+      '<div class="form-block"><label class="step-label" for="appealNote"><i>3</i>补充说明（选填）</label><div class="textarea-wrap"><textarea id="appealNote" name="note" maxlength="200" placeholder="写清楚当时的路况或避让动作">' + esc(state.appealNote) + '</textarea><span class="counter" id="counter">' + state.appealNote.length + '/200</span></div></div>' +
+      (state.appealError ? '<p class="form-error" role="alert" style="margin-top:9px">' + esc(state.appealError) + '</p>' : '') +
+      '<button class="btn btn-primary" type="submit" style="margin-top:16px" data-od-id="rider-appeal-submit"' + (!events.length ? ' disabled' : '') + '>提交申诉</button>' +
+      '</form>' +
+      '<div class="appeal-list"><div class="block-head" style="margin-top:20px"><h3>我的申诉</h3><span>' + mine.length + ' 条</span></div>' +
+        (mine.length ? mine.map(a => '<article class="appeal-item"><div class="appeal-item-top"><b>' + esc(a.label || '事件') + ' · ' + esc(a.reason) + '</b>' + statusPill(a.status) + '</div><p>' + esc(fmtDateTime(a.created_at)) + ' · ' + esc(a.note || '未填写补充说明') + '</p>' +
+          '<div class="resolution">' + (a.status === 'approved' ? '原扣 ' + Math.abs(a.original_deduction || 0) + ' 分 · 已回滚' : a.status === 'rejected' ? esc(a.resolution || '复核说明已同步') : '扣分暂不生效') + '</div></article>').join('') :
+          '<p class="empty-inline">还没有申诉记录。</p>') +
+      '</div>' +
+    '</section>';
+  }
+
+  /* ───────── R6 骑行采集：真开传感器 ───────── */
+  const COLLECT_LABEL = { harsh_brake:'急刹', speeding:'超速', phone_use:'玩手机', motor_lane:'机动车道', sidewalk:'人行道', reverse:'疑似逆行', red_light_hint:'路口急减速', accident:'事故' };
+  const COLLECT = { geoWatch:null, motionOn:false, speedBuf:[], accBuf:[], lastSpeedingAt:0, lastBrakeAt:0 };
+
+  /* ── 原生桥（Android App 内才有）───────────────────────────────
+     Android WebView 不派发 devicemotion，所以 App 里由原生层采样后回灌：
+       window.__nativeAccel([[x,y,z,t],…], linear)   linear=true 表示已扣重力
+       window.__nativeGeo({lat,lon,speed,acc,t})     speed 单位 m/s
+     */
+  const NATIVE = (typeof window !== 'undefined' && window.AndroidSensors) ? window.AndroidSensors : null;
+  function nativeStatus(){
+    if(!NATIVE) return null;
+    try{ return JSON.parse(NATIVE.status()); }catch(e){ return null; }
+  }
+  window.__nativeAccel = function(json, linear){
+    try{
+      const arr = JSON.parse(json);
+      for(let i = 0; i < arr.length; i++){
+        const v = { x:arr[i][0], y:arr[i][1], z:arr[i][2] };
+        onMotion(linear ? { acceleration:v } : { accelerationIncludingGravity:v });
+      }
+    }catch(e){}
+  };
+  window.__nativeGeo = function(g){
+    if(!g) return;
+    onPos({ coords:{ latitude:g.lat, longitude:g.lon,
+      speed:(typeof g.speed === 'number' ? g.speed : null),
+      accuracy:(typeof g.acc === 'number' ? g.acc : null) } });
+  };
+  window.__nativePermChanged = function(){
+    const st = nativeStatus();
+    if(!st) return;
+    if(st.locationPermission && state.permGeo !== 'on'){ state.permGeo = 'idle'; }
+    renderPhone();
+  };
+
+  function collectReset(){
+    if(COLLECT.geoWatch != null && navigator.geolocation){ navigator.geolocation.clearWatch(COLLECT.geoWatch); }
+    COLLECT.geoWatch = null;
+    if(COLLECT.motionOn){ window.removeEventListener('devicemotion', onMotion); COLLECT.motionOn = false; }
+    if(NATIVE){ try{ NATIVE.stopAll(); }catch(e){} }
+    COLLECT.speedBuf = []; COLLECT.accBuf = [];
+  }
+
+  function demoStamp(){
+    // 演示环境：把实时采集归到数据窗口的最后一天，避免和脚本数据分叉
+    const day = (ENGINE && ENGINE.data && ENGINE.data.today) ? ENGINE.data.today : new Date().toISOString().slice(0,10);
+    return day + 'T' + new Date().toTimeString().slice(0,8);
+  }
+
+  function pushCandidate(type, extra){
+    if(state.collectPaused) return;
+    state.candidates.push({ type:type, ts:demoStamp(),
+      lat:state.liveLat == null ? null : state.liveLat,
+      lon:state.liveLon == null ? null : state.liveLon,
+      speed_kmh:state.liveSpeed == null ? null : Math.round(state.liveSpeed * 10) / 10,
+      accuracy:state.liveAccuracy == null ? null : Math.round(state.liveAccuracy),
+      raw:extra || {} });
+    if(state.candidates.length > 30) state.candidates.shift();
+  }
+
+  function onPos(pos){
+    const c = pos.coords;
+    state.permGeo = 'on';
+    state.liveSpeed = (c.speed != null && !isNaN(c.speed)) ? c.speed * 3.6 : null;
+    state.liveAccuracy = c.accuracy;
+    state.liveLat = c.latitude; state.liveLon = c.longitude;
+    if(state.liveSpeed != null){
+      COLLECT.speedBuf.push({ t:Date.now(), kmh:state.liveSpeed });
+      if(COLLECT.speedBuf.length > 12) COLLECT.speedBuf.shift();
+      const win = COLLECT.speedBuf.slice(-5);
+      if(win.length === 5 && !state.collectPaused){
+        const span = (win[4].t - win[0].t) / 1000;
+        const allFast = win.every(x => x.kmh > 25);
+        if(allFast && span >= 3 && Date.now() - COLLECT.lastSpeedingAt > 10000){
+          COLLECT.lastSpeedingAt = Date.now();
+          const avg = win.reduce((a,b) => a + b.kmh, 0) / win.length;
+          pushCandidate('speeding', { avg_speed:Math.round(avg*10)/10, window_s:Math.round(span) });
+          showToast('记录一次超速候选（' + Math.round(avg) + ' km/h）');
+        }
+      }
+    }
+    if(state.collectRunning && !state.collectPaused) paintCollectStats();
+  }
+
+  function onGeoError(err){
+    state.permGeo = 'deny';
+    state.collectError = (err && err.code === 1)
+      ? '定位权限被拒绝：点地址栏左侧的权限图标允许定位，再点一次「开始采集」。'
+      : (err && err.code === 3)
+        ? '定位超时：到窗边或室外再试。'
+        : '拿不到定位：这个页面需要 HTTPS（或 localhost），并且设备要打开定位服务。';
+    renderPhone();
+  }
+
+  function onMotion(e){
+    const a = e.acceleration || e.accelerationIncludingGravity;
+    if(!a || a.x == null) return;
+    const mag = Math.sqrt(a.x*a.x + a.y*a.y + a.z*a.z);
+    const linear = e.acceleration ? mag : Math.abs(mag - 9.81);
+    state.permMotion = 'on';
+    if(state.collectError && state.collectError.indexOf('运动传感器') === 0) state.collectError = '';
+    state.liveAcc = linear;
+    const now = Date.now();
+    COLLECT.accBuf.push({ t:now, v:linear });
+    if(COLLECT.accBuf.length > 60) COLLECT.accBuf.shift();
+    if(linear > state.liveAccPeak) state.liveAccPeak = linear;
+
+    const tail = COLLECT.accBuf.filter(x => now - x.t <= 400);
+    const sustained = tail.length >= 2 && tail.every(x => x.v > 3.3);
+    if(sustained && !state.collectPaused && Math.abs(now - COLLECT.lastBrakeAt) > 6000){
+      COLLECT.lastBrakeAt = now;
+      const sp = COLLECT.speedBuf.filter(x => now - x.t <= 2000);
+      const peakKmh = sp.length ? Math.max.apply(null, sp.map(x => x.kmh || 0)) : 0;
+      const nowKmh = state.liveSpeed == null ? 0 : state.liveSpeed;
+      const drop = Math.max(0, peakKmh - nowKmh);
+      pushCandidate('harsh_brake', { accel_peak:Math.round(linear*100)/100, gps_drop_kmh:Math.round(drop*10)/10, smooth_imu:false, screen_active:false });
+      showToast(drop >= 5 ? '记录一次急刹候选（降速 ' + Math.round(drop) + ' km/h）' : '加速度尖峰：降速不足 5 km/h，复核会判颠簸');
+    }
+    if(state.collectRunning && !state.collectPaused) paintCollectStats();
+  }
+
+  function collectStart(){
+    state.collectError = '';
+    state.collectRunning = true;
+    state.collectStartedAt = Date.now();
+    state.candidates = [];
+    state.liveAccPeak = 0;
+    COLLECT.speedBuf = []; COLLECT.accBuf = [];
+
+    /* App 内：走原生传感器（WebView 拿不到 devicemotion） */
+    let nativeGeo = false, nativeMotion = false;
+    if(NATIVE){
+      const st = nativeStatus() || {};
+      try{ nativeGeo = NATIVE.startLocation(); }catch(e){ nativeGeo = false; }
+      try{ nativeMotion = NATIVE.startMotion(); }catch(e){ nativeMotion = false; }
+      if(nativeGeo) state.permGeo = 'on';
+      if(nativeMotion) state.permMotion = 'on';
+      if(!nativeMotion){
+        state.permMotion = st.hasAccel || st.hasLinear ? 'idle' : 'deny';
+        state.collectError = '这台设备没有可用的加速度传感器，本次只记录超速 / 路权类事件。';
+      }
+    }
+
+    /* 浏览器内：走标准 API（原生没起来时兜底） */
+    if(!nativeGeo){
+      if(!navigator.geolocation){ state.collectError = '这个浏览器不支持定位。'; renderPhone(); return; }
+      COLLECT.geoWatch = navigator.geolocation.watchPosition(onPos, onGeoError, { enableHighAccuracy:true, maximumAge:1000, timeout:15000 });
+    }
+
+    if(nativeMotion){ renderPhone(); showToast('开始采集：原生传感器与定位已接管'); return; }
+    const startMotion = function(){
+      if(!COLLECT.motionOn){ window.addEventListener('devicemotion', onMotion, { passive:true }); COLLECT.motionOn = true; }
+      state.permMotion = 'on';
+      renderPhone();
+    };
+    if(typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function'){
+      DeviceMotionEvent.requestPermission().then(function(res){
+        if(res === 'granted'){ startMotion(); return; }
+        // 未授予也照挂监听：部分 Android 浏览器不返回 granted，但事件照发
+        state.permMotion = 'idle';
+        state.collectError = '运动传感器未获授权：iOS 需要在弹窗里点「允许」；如果一直没数据，就是这台设备不给网页传感器。';
+        if(!COLLECT.motionOn){ window.addEventListener('devicemotion', onMotion, { passive:true }); COLLECT.motionOn = true; }
+        renderPhone();
+      }).catch(function(){
+        if(!COLLECT.motionOn){ window.addEventListener('devicemotion', onMotion, { passive:true }); COLLECT.motionOn = true; }
+        renderPhone();
+      });
+    } else if(typeof DeviceMotionEvent !== 'undefined'){
+      startMotion();
+    } else {
+      state.permMotion = 'deny';
+      state.collectError = '这台设备没有暴露运动传感器（电脑上通常没有），只有定位能用。';
+    }
+    renderPhone();
+    showToast('开始采集：骑行中自动记录候选事件');
+  }
+
+  function collectStop(){
+    state.collectRunning = false;
+    state.collectPaused = false;
+    collectReset();
+    renderPhone();
+    showToast(state.candidates.length ? ('已停止，' + state.candidates.length + ' 条候选等上传') : '已停止：这一段没有触发候选事件');
+  }
+
+  async function collectUpload(){
+    const events = state.candidates.slice();
+    const before = (ENGINE && ENGINE.data && ENGINE.data.riders[state.currentRider]) ? ENGINE.data.riders[state.currentRider].score : null;
+    if(!events.length){ showToast('还没有候选事件可上传'); return; }
+    if(!ENGINE){ showToast('引擎没加载，刷新一次再试'); return; }
+    try{
+      const res = await ENGINE.ingestEvents({ rider_id:state.currentRider, events:events.map(function(c){
+        return { type:c.type, ts:c.ts, lat:c.lat, lon:c.lon, speed_kmh:c.speed_kmh, accuracy:c.accuracy, raw:c.raw };
+      }) });
+      const rid = state.currentRider;
+      const after = ENGINE.data.riders[rid] ? ENGINE.data.riders[rid].score : null;
+      const dim = ENGINE.data.riders[rid] ? ENGINE.data.riders[rid].dims : null;
+      const capped = dim && dim.behavior != null && dim.behavior <= 20;
+      state.candidates = [];
+      renderPhone();
+      if(before != null && after != null && before !== after){
+        showToast('已上传 ' + ((res && res.accepted) || events.length) + ' 条：总分 ' + before + ' → ' + after);
+      } else if(capped){
+        showToast('已上传 ' + ((res && res.accepted) || events.length) + ' 条：当天行为分已到下限（20/40），再加扣分也不会掉分');
+      } else {
+        showToast('已上传 ' + ((res && res.accepted) || events.length) + ' 条：写入 ' + (ENGINE.data.today || '当天'));
+      }
+    }catch(err){
+      showToast('上传失败：' + ((err && err.message) || '未知错误'));
+    }
+  }
+
+  /* 只更新数字，不重建 DOM —— 否则每秒一次 innerHTML 会闪 */
+  function paintCollectStats(){
+    const set = function(id, text){ const el = document.getElementById(id); if(el && el.textContent !== text) el.textContent = text; };
+    set('liveSpeed', state.liveSpeed == null ? '—' : String(Math.round(state.liveSpeed)));
+    set('liveGeo', '当前速度' + (state.liveAccuracy != null ? (' · ±' + Math.round(state.liveAccuracy) + ' m') : ''));
+    set('liveAcc', state.liveAcc == null ? '—' : state.liveAcc.toFixed(2));
+    set('liveAccPeak', '加速度 · 峰值 ' + state.liveAccPeak.toFixed(2));
+    if(state.collectStartedAt) set('liveDur', String(Math.max(0, Math.round((Date.now() - state.collectStartedAt)/1000))));
+    set('liveCount', String(state.candidates.length));
+    set('evCount', state.candidates.length + ' / 30');
+    const up = document.querySelector('[data-action="collect-upload"]');
+    if(up) up.disabled = state.candidates.length === 0;
+    set('liveState', state.collectPaused ? '已暂停' : '候选事件');
+    const list = document.getElementById('evList');
+    if(list) list.innerHTML = candidateListHtml();
+  }
+
+  function candidateListHtml(){
+    const cands = state.candidates.slice().reverse().map(function(c){
+      return '<li><b>' + esc(COLLECT_LABEL[c.type] || c.type) +
+        '<br><span style="font-family:inherit;color:var(--ink-muted);font-size:11px">' + esc(
+          c.type === 'harsh_brake' ? ('降速 ' + (c.raw.gps_drop_kmh || 0) + ' km/h · 峰值 ' + (c.raw.accel_peak || 0) + ' m/s²')
+          : c.type === 'speeding' ? ('窗口均速 ' + (c.raw.avg_speed || 0) + ' km/h')
+          : '已记录') + '</span></b><span>' + esc(fmtTime(c.ts)) + '</span></li>';
+    }).join('');
+    return cands ? '<ul>' + cands + '</ul>' : '<p class="empty-inline">还没有候选事件。骑一段，超速或急刹会自动出现。</p>';
+  }
+
+  function collectPause(){
+    state.collectPaused = true;
+    renderPhone();
+    showToast('已暂停：传感器还在，但不记录新事件');
+  }
+
+  function collectResume(){
+    state.collectPaused = false;
+    renderPhone();
+    showToast('继续采集');
+  }
+
+  function renderCollect(){
+    const r = rider(state.currentRider);
+    // 系统权限已给的，别再显示「未授权」——原生桥能直接读到当前授权状态
+    const NAT = nativeStatus();
+    const geoChip = state.permGeo === 'on' ? '<span class="chip-state on">采集中</span>'
+      : state.permGeo === 'deny' ? '<span class="chip-state deny">被拒绝</span>'
+      : (NAT && NAT.locationPermission) ? '<span class="chip-state on">系统已允许</span>' : '<span class="chip-state">未授权</span>';
+    const mocChip = state.permMotion === 'on' ? '<span class="chip-state on">采集中</span>'
+      : state.permMotion === 'deny' ? '<span class="chip-state deny">被拒绝</span>'
+      : (NAT ? ((NAT.hasAccel || NAT.hasLinear) ? '<span class="chip-state on">系统已允许</span>' : '<span class="chip-state deny">无传感器</span>')
+             : '<span class="chip-state">未授权</span>');
+    const dur = state.collectStartedAt ? Math.max(0, Math.round((Date.now() - state.collectStartedAt)/1000)) : 0;
+    const cands = state.candidates.slice().reverse().map(function(c){
+      return '<li><b>' + esc(COLLECT_LABEL[c.type] || c.type) +
+        '<br><span style="font-family:inherit;color:var(--ink-muted);font-size:11px">' + esc(
+          c.type === 'harsh_brake' ? ('降速 ' + (c.raw.gps_drop_kmh || 0) + ' km/h · 峰值 ' + (c.raw.accel_peak || 0) + ' m/s²')
+          : c.type === 'speeding' ? ('窗口均速 ' + (c.raw.avg_speed || 0) + ' km/h')
+          : '已记录') + '</span></b><span>' + esc(fmtTime(c.ts)) + '</span></li>';
+    }).join('');
+    return '<section class="screen" data-od-id="rider-collect">' + offlineBanner() +
+      backHead('R6','骑行采集','COLLECT') +
+      '<div class="collect-hero"><h3 style="font-size:15px;font-weight:650;margin:0 0 6px">用这台手机的真传感器</h3>' +
+        '<p style="font-size:12.5px;line-height:1.7;color:var(--ink-muted);margin:0">定位与加速度都由浏览器提供，需要你授权。采集只在本机做粗筛，候选事件带原始特征上传，复核规则与后端同一套。</p></div>' +
+      '<div class="perm"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.4"/></svg></span>' +
+        '<div class="txt"><b>定位（GPS）</b><span>算速度，判断机动车道与人行道</span></div>' + geoChip + '</div>' +
+      '<div class="perm"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M4 12h16"/><circle cx="12" cy="12" r="3"/></svg></span>' +
+        '<div class="txt"><b>运动传感器（加速度）</b><span>抓急刹与颠簸，iOS 会弹一次窗</span></div>' + mocChip + '</div>' +
+      '<div class="live-grid">' +
+        '<div class="live"><b id="liveSpeed">' + (state.liveSpeed == null ? '—' : Math.round(state.liveSpeed)) + '<small>km/h</small></b><span id="liveGeo">当前速度' + (state.liveAccuracy != null ? (' · ±' + Math.round(state.liveAccuracy) + ' m') : '') + '</span></div>' +
+        '<div class="live"><b id="liveAcc">' + (state.liveAcc == null ? '—' : state.liveAcc.toFixed(2)) + '<small>m/s²</small></b><span id="liveAccPeak">加速度 · 峰值 ' + state.liveAccPeak.toFixed(2) + '</span></div>' +
+        '<div class="live"><b id="liveDur">' + dur + '<small>s</small></b><span>本段时长</span></div>' +
+        '<div class="live"><b id="liveCount">' + state.candidates.length + '<small>条</small></b><span id="liveState">' + (state.collectPaused ? '已暂停' : '候选事件') + '</span></div>' +
+      '</div>' +
+      (state.collectError ? '<p class="form-error" role="alert" style="margin-top:12px">' + esc(state.collectError) + '</p>' : '') +
+      '<div class="collect-actions">' +
+        (!state.collectRunning
+          ? '<button class="btn btn-primary" type="button" data-action="collect-start">开始采集</button>'
+          : state.collectPaused
+            ? '<button class="btn btn-primary" type="button" data-action="collect-resume">继续采集</button>'
+            : '<button class="btn btn-secondary" type="button" data-action="collect-pause">暂停记录</button>') +
+        (state.collectRunning ? '<button class="btn btn-secondary" type="button" data-action="collect-stop">结束</button>' : '') +
+        '<button class="btn btn-secondary" type="button" data-action="collect-upload"' + (state.candidates.length ? '' : ' disabled') + '>上传并复核</button>' +
+      '</div>' +
+      '<div class="ev-log"><h4><span>候选事件</span><span id="evCount">' + state.candidates.length + ' / 30</span></h4>' +
+        '<div id="evList">' + candidateListHtml() + '</div>'
+      '</div>' +
+      '<div class="disclaimer" style="margin-top:16px"><b>电脑上看不到加速度是正常的</b><br>笔记本没有运动传感器，只能拿到定位。真机在 HTTPS 下才有数据；这也是为什么演示要在手机上打开。</div>' +
+    '</section>';
+  }
+
+  /* ───────── R5 头盔自查：真开摄像头，只在本机看一眼 ───────── */
+  const HCAM = { stream:null, timer:null };
+
+  function stopCam(){
+    if(HCAM.timer){ clearTimeout(HCAM.timer); HCAM.timer = null; }
+    if(HCAM.stream){ HCAM.stream.getTracks().forEach(function(t){ try{ t.stop(); }catch(e){} }); HCAM.stream = null; }
+    state.camOn = false;
+  }
+
+  async function helmetCamera(){
+    if(state.camOn){ stopCam(); renderPhone(); showToast('镜头已关闭，今天还没记录'); return; }
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      state.camError = '这个浏览器不支持摄像头（需要 HTTPS 或 localhost）。';
+      renderPhone(); return;
+    }
+    try{
+      let stream = null;
+      try{
+        stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'user' }, audio:false });
+      }catch(e1){
+        // 有些机型不认 facingMode，退成任意摄像头
+        stream = await navigator.mediaDevices.getUserMedia({ video:true, audio:false });
+      }
+      HCAM.stream = stream; state.camOn = true; state.camError = '';
+      renderPhone();
+      const v = document.getElementById('camVideo');
+      if(v){ v.srcObject = stream; try{ await v.play(); }catch(e){} }
+      showToast('镜头已打开：看一眼系带，3 秒后自动关闭');
+      HCAM.timer = setTimeout(async function(){
+        // 只在本机画一帧确认画面正常 —— 不保存、不上传
+        const v2 = document.getElementById('camVideo');
+        const c = document.getElementById('camCanvas');
+        if(c && v2 && v2.videoWidth){ c.width = v2.videoWidth; c.height = v2.videoHeight; c.getContext('2d').drawImage(v2, 0, 0, c.width, c.height); }
+        stopCam();
+        try{
+          if(ENGINE && ENGINE.helmetCheck){ await ENGINE.helmetCheck(state.currentRider); }
+          state.helmetCheckedFor = state.currentRider;
+          save(); renderPhone();
+          showToast('自查完成：今天记一次。照片没有上传，也没有存下来');
+        }catch(err){
+          state.camError = '记录失败：' + ((err && err.message) || '未知错误');
+          renderPhone();
+        }
+      }, 3000);
+    }catch(err){
+      state.camError = (err && err.name === 'NotFoundError' && NATIVE)
+        ? '这台设备没有可用的前置摄像头（模拟器常见），换真机再试；记录功能仍可用。'
+        : (err && err.name === 'NotAllowedError')
+        ? '摄像头被拒绝。iPhone：设置 → Safari 浏览器 → 相机 → 允许，然后刷新页面重试。'
+        : (err && err.name === 'NotFoundError')
+          ? '没找到摄像头（模拟器或没有前置镜头的设备）。'
+          : ('打不开摄像头：' + (err && err.name ? err.name + ' · ' : '') + ((err && err.message) || '未知错误'));
+      renderPhone();
+    }
+  }
+
+  function renderHelmet(){
+    const r = rider(state.currentRider);
+    const h = HELMET[r.id] || {checked:false,streak:0};
+    const checked = h.checked || state.helmetCheckedFor === r.id;
+    const streak = h.streak + (!h.checked && state.helmetCheckedFor === r.id ? 1 : 0);
+    return '<section class="screen" data-od-id="rider-helmet">' + offlineBanner() +
+      backHead('R5','头盔自查','HELMET') +
+      '<div class="helmet-hero"><div class="helmet-ring" style="--ring:' + Math.min(100, streak/7*100) + '%"><div class="helmet-center"><b>' + streak + '<small>天</small></b><span>已连续自查</span></div></div>' +
+        '<h3>' + (checked ? '今天已记录' : '出发前，花 3 秒检查') + '</h3>' +
+        '<p>系带扣紧、扣具居中、帽檐不挡视线。戴好再出发。</p>' +
+        (state.camOn
+          ? '<div class="cam-wrap"><video id="camVideo" autoplay muted playsinline></video><canvas id="camCanvas" hidden></canvas><div class="cam-hint">正在看前置镜头 · 3 秒后自动关闭，不上传也不保存</div></div>'
+          : '<div class="cam-wrap">' + (state.camError ? '<div class="cam-empty">' + esc(state.camError) + '</div>' : '<div class="cam-empty">打开前置镜头看一眼系带<br>只在本机显示 3 秒，不拍照、不上传</div>') + '</div>') +
+        '<button class="btn helmet-btn" type="button" data-action="helmet-cam" data-od-id="rider-helmet-camera">' + (state.camOn ? '关闭镜头' : '打开镜头看一眼') + '</button>' +
+        '<button class="btn helmet-btn' + (checked ? ' is-done' : '') + '" type="button" data-action="helmet" data-od-id="rider-helmet-check"' + (checked ? ' disabled' : '') + '>' + (checked ? '今天已记录 ✓' : '今天我戴了') + '</button>' +
+        '<div class="streak-track" aria-label="连续自查 ' + streak + ' 天，目标 7 天">' + Array.from({length:7},(_,i) => '<span class="' + (i < Math.min(7,streak) ? 'on':'') + '"></span>').join('') + '</div>' +
+        '<div class="streak-label"><span>连续进度</span><span>' + Math.min(7,streak) + ' / 7</span></div>' +
+      '</div>' +
+      '<div class="disclaimer"><b>镜头是真的，照片一张都不留。</b><br>打开摄像头只为让你看一眼系带，画面只在内存里停 3 秒，不拍照、不上传、不做人脸识别。头盔自查也不计入 100 分，只记录今天打卡。</div>' +
+      '<p class="safety-note"><b>为什么只做打卡</b><br>头盔能降低 60%–70% 头部重伤风险。自查不是考核，只是一次提醒。</p>' +
+    '</section>';
+  }
+
+  function skeleton(){
+    return '<div class="skeleton" data-od-id="rider-loading" role="status" aria-label="正在加载安全状态"><div class="sk kicker"></div><div class="sk title"></div><div class="sk big"></div><div class="sk half"></div><div class="sk line"></div><div class="sk line"></div><div class="sk line"></div></div>';
+  }
+
+  function stateCard(kind){
+    if(kind === 'error'){
+      return '<div class="state-card" data-od-id="rider-error"><div class="state-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v4M12 16h.01"/><path d="M10.3 3.7 2.7 17a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 3.7a2 2 0 0 0-3.4 0Z"/></svg></div><h2>加载失败，点这里重试</h2><p>没有拿到最新分数。先别急，重试一次就好。</p><button class="btn btn-primary btn-sm" type="button" data-action="retry">重新加载</button></div>';
+    }
+    const map = {
+      home:['今天还没有评分','多骑几天，样本够了就会出分。现在可以先看看头盔自查。','去做头盔自查','helmet'],
+      detail:['还没有事件明细','新的记录会出现在这里。保持住，不用特意做什么。','回到首页','home'],
+      appeal:['还没有可申诉的事件','如果没有扣分，就不用申诉。','回到首页','home'],
+      helmet:['还没有打卡记录','今天出发前，先花 3 秒检查头盔。','回到首页','home']
+    };
+    const hit = map[state.screen] || map.home;
+    return '<div class="state-card" data-od-id="rider-empty"><div class="state-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 15h4"/></svg></div><h2>' + esc(hit[0]) + '</h2><p>' + esc(hit[1]) + '</p><button class="btn btn-primary btn-sm" type="button" data-nav="' + hit[3] + '">' + esc(hit[2]) + '</button></div>';
+  }
+
+  function renderPhone(){
+    if(!window.__engineReady){ paintSkeleton(); return; }
+    try{ renderPhoneInner(); }
+    catch(err){
+      const body = $('#phoneBody');
+      if(body) body.innerHTML = '<section class="screen"><h2 style="font-size:16px;margin:16px 0 8px">这一屏渲染出错了</h2><p style="font-size:12.5px;line-height:1.7;color:var(--ink-muted)">' + esc(String(err && err.message || err)) + '</p><button class="btn btn-secondary" type="button" data-nav="home">回首页</button></section>';
+      if(window.console) console.error(err);
+    }
+  }
+
+  function paintSkeleton(){
+    const body = document.querySelector('.phone-body');
+    if(body) body.innerHTML = '<div class="skel-wrap"><div class="skel-bar w60"></div><div class="skel-card"></div><div class="skel-bar w40"></div></div>';
+  }
+
+  function renderPhoneInner(){
+    syncEngine();
+    const body = $('#phoneBody');
+    if(!body) return;
+    const isLogin = state.screen === 'login';
+    let content = '';
+    if(state.status === 'loading') content = skeleton();
+    else if(state.status === 'error') content = stateCard('error');
+    else if(state.status === 'empty') content = stateCard('empty');
+    else if(isLogin) content = renderLogin();
+    else if(state.screen === 'detail') content = renderDetail();
+    else if(state.screen === 'appeal') content = renderAppeal();
+    else if(state.screen === 'helmet') content = renderHelmet();
+    else if(state.screen === 'collect') content = renderCollect();
+    else content = renderHome();
+
+    body.className = 'phone-body' + (isLogin ? ' no-tabs' : '');
+    body.innerHTML = content;
+    const existingTabs = $('.tabbar', document.getElementById('phoneScreen'));
+    if(existingTabs) existingTabs.remove();
+    if(!isLogin && state.status !== 'loading' && state.status !== 'error'){
+      document.getElementById('phoneScreen').insertAdjacentHTML('beforeend', statusBarTabs());
+      placeTabInd(state.screen, 0, false);
+    }
+    if(state.status === 'offline' && !isLogin) body.classList.add('has-offline');
+
+    const meta = SCREEN_META[state.screen] || SCREEN_META.home;
+    const code = $('#screenCode'), name = $('#screenName');
+    if(code) code.textContent = meta[0];
+    if(name) name.textContent = meta[1];
+    const cr = rider(state.currentRider);
+    const ch = HELMET[cr.id] || {checked:false,streak:0};
+    const metaRider = $('#metaRider'), metaScore = $('#metaScore'), metaHelmet = $('#metaHelmet');
+    if(metaRider) metaRider.innerHTML = esc(cr.name) + '<small>· ' + esc(STATIONS[cr.station].replace('XX站·','')) + '</small>';
+    if(metaScore) metaScore.innerHTML = scoreText(cr.score) + '<small>/ 100</small>';
+    if(metaHelmet) metaHelmet.innerHTML = String(ch.streak + (!ch.checked && state.helmetCheckedFor === cr.id ? 1 : 0)) + '<small>天</small>';
+    $$('.stage-nav button').forEach(btn => {
+      const on = btn.dataset.screen === state.screen;
+      btn.classList.toggle('is-active', on);
+      if(on) btn.setAttribute('aria-current','page'); else btn.removeAttribute('aria-current');
+    });
+    animateNumbers();
+    if(state.toast) showToast(state.toast, false);
+  }
+
+  function animateNumbers(){
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $$('[data-count]').forEach(el => {
+      const target = Number(el.dataset.count);
+      if(!el.dataset.count || !Number.isFinite(target) || reduce) return;
+      const duration = 900, start = performance.now();
+      const tick = now => {
+        const p = Math.min(1,(now-start)/duration);
+        const eased = 1 - Math.pow(1-p,3);
+        el.textContent = String(Math.round(target * eased));
+        if(p < 1) requestAnimationFrame(tick); else el.textContent = String(target);
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+
+  function showToast(message, store = true){
+    if(store) state.toast = message;
+    const old = $('.toast', document.getElementById('phoneScreen'));
+    if(old) old.remove();
+    if(!message) return;
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.setAttribute('role','status');
+    el.textContent = message;
+    document.getElementById('phoneScreen').appendChild(el);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      const current = $('.toast', document.getElementById('phoneScreen'));
+      if(current) current.remove();
+      state.toast = '';
+    }, 2800);
+  }
+
+  function login(){
+    state.loginPhone = ($('#phone') && $('#phone').value.trim()) || '';
+    state.loginCode = ($('#code') && $('#code').value.trim()) || '';
+    state.loginStation = ($('#station') && $('#station').value) || 'center';
+    if(!state.loginPhone){ state.loginError = '先填手机号。'; renderPhone(); return; }
+    state.loginError = '';
+    // 手机号 → 引擎里真查一遍（验证码、站点不符都由引擎报错）
+    if(!ENGINE){ state.loginError = '引擎没加载，刷新一次试试。'; renderPhone(); return; }
+    Promise.resolve(ENGINE.login({ phone: state.loginPhone, code: state.loginCode, station: state.loginStation }))
+      .then(function(res){
+        state.currentRider = res.rider_id;
+        state.station = rider(res.rider_id).station;
+        state.loginStation = state.station;
+        state.screen = 'home';
+        state.toast = '';
+        try{ localStorage.setItem('saferide.rider.session', res.rider_id); }catch(e){}
+        save();
+        renderPhone();
+        showToast('已进入 ' + rider(res.rider_id).name + ' · ' + STATIONS[rider(res.rider_id).station]);
+      })
+      .catch(function(err){
+        state.loginError = (err && err.message) || '登录失败，请重试';
+        renderPhone();
+      });
+  }
+
+  function submitAppeal(){
+    const r = rider(state.currentRider);
+    const events = appealableEvents(r);
+    if(!events.length){ state.appealError = '当前没有可申诉的事件。'; renderPhone(); return; }
+    const selected = ($('#appealEvent') && $('#appealEvent').value) || state.selectedEvent;
+    state.selectedEvent = selected;
+    state.appealNote = ($('#appealNote') && $('#appealNote').value.trim()) || '';
+    if(!state.selectedEvent){ state.appealError = '先选一条要申诉的事件。'; renderPhone(); return; }
+    if(!state.appealReason){ state.appealError = '先选一个申诉原因。'; renderPhone(); return; }
+    const ev = events.find(e => e.id === state.selectedEvent);
+    if(!ev){ state.appealError = '这条事件已经不在可申诉列表里，换一条试试。'; renderPhone(); return; }
+    if(!ENGINE){ state.appealError = '本地评分引擎没有加载，刷新一下再试。'; renderPhone(); return; }
+    const btn = $('#appealForm .btn-primary');
+    if(btn) btn.disabled = true;
+    ENGINE.submitAppeal({ rider_id:r.id, event_id:ev.id, reason:state.appealReason, note:state.appealNote })
+      .then(res => {
+        state.appealSuccess = true; state.appealError = ''; state.appealNote = ''; state.appealReason = '';
+        renderPhone();
+        showToast((res && res.message) || '已提交，运营会在 1 个工作日内复核。');
+      })
+      .catch(err => {
+        if(btn) btn.disabled = false;
+        state.appealError = err && err.message ? err.message : '提交失败，稍后再试。';
+        state.appealSuccess = false;
+        renderPhone();
+      });
+  }
+
+  function handleNav(target){
+    if(target === 'home' || target === 'detail' || target === 'appeal' || target === 'helmet' || target === 'collect' || target === 'login'){
+      if(target === 'login'){
+        state.screen = 'login'; state.loginCode = ''; state.loginError = ''; state.toast=''; save(); renderPhone(); return;
+      }
+      nav(target);
+    }
+  }
+
+  /* ── 左右滑动切页（触屏）+ ←/→（键盘） ── */
+  const TAB_ORDER = ['home','detail','appeal','helmet','collect'];
+
+  function goRelative(dir){
+    const cur = TAB_ORDER.indexOf(state.screen);
+    if(cur < 0) return;
+    const next = cur + dir;
+    if(next < 0 || next >= TAB_ORDER.length) return;
+    const body = $('#phoneBody');
+    if(body){
+      body.style.setProperty('--slide', dir > 0 ? '26px' : '-26px');
+      body.classList.add('sliding');
+      setTimeout(() => body.classList.remove('sliding'), 260);
+    }
+    nav(TAB_ORDER[next]);
+  }
+
+  function bindSwipe(){
+    const body = $('#phoneBody');
+    if(!body) return;
+    let x0 = 0, y0 = 0, t0 = 0, locked = false;
+    body.addEventListener('touchstart', e => {
+      if(e.touches.length !== 1) return;
+      x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; t0 = Date.now(); locked = false;
+    }, { passive:true });
+    body.addEventListener('touchmove', e => {
+      if(e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+      if(!locked && Math.abs(dx) > 18 && Math.abs(dx) > Math.abs(dy) * 1.4){ locked = true; }
+      if(locked){
+        const cur = TAB_ORDER.indexOf(state.screen);
+        const raw = -dx * 0.42;                       // 手指左移 → 指示块右移
+        const canLeft = cur > 0, canRight = cur < TAB_ORDER.length - 1;
+        const offset = Math.max(canLeft ? -220 : 0, Math.min(canRight ? 220 : 0, raw));
+        placeTabInd(state.screen, offset, false);
+      }
+    }, { passive:true });
+    body.addEventListener('touchend', e => {
+      if(!locked) return;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - x0, dy = t.clientY - y0;
+      const dt = Date.now() - t0;
+      const moved = Math.abs(dx) >= 52 && Math.abs(dx) >= Math.abs(dy) * 1.4 && dt <= 900;
+      placeTabInd(state.screen, 0, true);
+      if(moved) goRelative(dx < 0 ? 1 : -1);
+    }, { passive:true });
+    body.addEventListener('touchcancel', () => placeTabInd(state.screen, 0, true), { passive:true });
+    document.addEventListener('keydown', e => {
+      if(e.target && /input|textarea|select/i.test(e.target.tagName)) return;
+      if(e.key === 'ArrowRight'){ goRelative(1); }
+      if(e.key === 'ArrowLeft'){ goRelative(-1); }
+    });
+  }
+
+  function bind(){
+    document.addEventListener('click', e => {
+      const tabBtn = e.target.closest('.tabbar button[data-nav]');
+      if(tabBtn){
+        const cur = TAB_ORDER.indexOf(state.screen), nxt = TAB_ORDER.indexOf(tabBtn.dataset.nav);
+        if(cur >= 0 && nxt >= 0 && nxt !== cur){
+          const body = $('#phoneBody');
+          if(body){ body.style.setProperty('--slide', nxt > cur ? '26px' : '-26px'); body.classList.add('sliding'); setTimeout(() => body.classList.remove('sliding'), 260); }
+        }
+      }
+      const navBtn = e.target.closest('[data-nav]');
+      if(navBtn){ handleNav(navBtn.dataset.nav); return; }
+      const stageBtn = e.target.closest('.stage-nav button');
+      if(stageBtn){ handleNav(stageBtn.dataset.screen); return; }
+      const actionEl = e.target.closest('[data-action]');
+      if(actionEl){
+        const action = actionEl.dataset.action;
+        if(action === 'logout'){
+          try{ localStorage.removeItem('saferide.rider.session'); }catch(e){}
+          state.screen = 'login'; state.loginCode = ''; state.loginError = ''; state.toast='';
+          save(); renderPhone(); showToast('已退出演示账号');
+          return;
+        }
+        if(action === 'retry'){ state.status = 'normal'; renderPhone(); return; }
+        if(action === 'collect-start'){ collectStart(); return; }
+        if(action === 'collect-pause'){ collectPause(); return; }
+        if(action === 'collect-resume'){ collectResume(); return; }
+        if(action === 'collect-stop'){ collectStop(); return; }
+        if(action === 'collect-upload'){ collectUpload(); return; }
+        if(action === 'helmet-cam'){ helmetCamera(); return; }
+        if(action === 'toggle-event'){
+          const id = actionEl.dataset.id;
+          if(!id) return;
+          state.expandedEvent = state.expandedEvent === id ? null : id;
+          renderPhone(); return;
+        }
+        if(action === 'reason'){
+          state.appealReason = actionEl.dataset.value;
+          state.appealError = '';
+          $$('.reason').forEach(btn => {
+            const on = btn.dataset.value === state.appealReason;
+            btn.classList.toggle('is-on', on);
+            btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+          });
+          return;
+        }
+        if(action === 'helmet'){
+          const r = rider(state.currentRider);
+          const h = HELMET[r.id] || {checked:false,streak:0};
+          if(!h.checked && ENGINE){
+            actionEl.disabled = true;
+            ENGINE.helmetCheck(r.id).then(() => {
+              state.helmetCheckedFor = r.id;
+              renderPhone();
+              const after = (ENGINE.data.riders[r.id] || {}).helmet || {streak:0};
+              showToast('今天已记录，连续 ' + after.streak + ' 天。');
+            }).catch(err => { actionEl.disabled = false; showToast(err && err.message ? err.message : '记录失败'); });
+          }
+          return;
+        }
+      }
+    });
+
+    document.addEventListener('submit', e => {
+      if(e.target.id === 'loginForm'){ e.preventDefault(); login(); return; }
+      if(e.target.id === 'appealForm'){ e.preventDefault(); submitAppeal(); return; }
+    });
+
+    document.addEventListener('input', e => {
+      if(e.target.id === 'appealNote'){
+        const counter = $('#counter');
+        if(counter) counter.textContent = e.target.value.length + '/200';
+        state.appealNote = e.target.value;
+      }
+      if(e.target.id === 'code'){ state.loginCode = e.target.value; }
+      if(e.target.id === 'phone'){ state.loginPhone = e.target.value; }
+    });
+
+    document.addEventListener('change', e => {
+      if(e.target.id === 'station') state.loginStation = e.target.value;
+      if(e.target.id === 'appealEvent') state.selectedEvent = e.target.value;
+    });
+
+    window.addEventListener('online', () => { if(state.status === 'offline'){ state.status = 'normal'; renderPhone(); } });
+    window.addEventListener('offline', () => { if(state.status === 'normal'){ state.status = 'offline'; renderPhone(); } });
+
+    document.addEventListener('keydown', e => {
+      if(e.key === 'Escape'){
+        if(state.expandedEvent){ state.expandedEvent = null; renderPhone(); }
+      }
+    });
+  }
+
+  restore();
+  // 调试钩子：便于自动化测试驱动传感器回调（不参与业务逻辑）
+  window.__collect = { onPos:onPos, onMotion:onMotion, start:collectStart, stop:collectStop,
+    get:function(){ return { permGeo:state.permGeo, permMotion:state.permMotion, running:state.collectRunning,
+      err:state.collectError, speed:state.liveSpeed, candidates:state.candidates.slice(), camOn:state.camOn }; } };
+
+  bindSwipe();
+  hydrateFromURL();
+  bind();
+  (async () => {
+    if(ENGINE){
+      try { await ENGINE.hydrate(); } catch(err){ console.error('[engine] hydrate failed', err); }
+      window.__engineReady = true;
+    }
+    syncEngine();
+    applySession();     // 会话也要等引擎数据到位（此前 RIDERS 是空的，判断不出骑手是否存在）
+    hydrateFromURL();   // URL 参数要等引擎数据到位后再应用（此前 RIDERS 还是空的）
+    renderPhone();
+  })();
+  if(state.status === 'loading'){
+    setTimeout(() => {
+      if(state.status === 'loading'){ state.status = 'normal'; renderPhone(); }
+    }, 1300);
+  }
+})();
+</script>
+</body>
+</html>
