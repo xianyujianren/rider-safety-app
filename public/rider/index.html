@@ -1015,10 +1015,43 @@ html,body{overscroll-behavior:contain}
   const COLLECT_LABEL = { harsh_brake:'急刹', speeding:'超速', phone_use:'玩手机', motor_lane:'机动车道', sidewalk:'人行道', reverse:'疑似逆行', red_light_hint:'路口急减速', accident:'事故' };
   const COLLECT = { geoWatch:null, motionOn:false, speedBuf:[], accBuf:[], lastSpeedingAt:0, lastBrakeAt:0 };
 
+  /* ── 原生桥（Android App 内才有）───────────────────────────────
+     Android WebView 不派发 devicemotion，所以 App 里由原生层采样后回灌：
+       window.__nativeAccel([[x,y,z,t],…], linear)   linear=true 表示已扣重力
+       window.__nativeGeo({lat,lon,speed,acc,t})     speed 单位 m/s
+     */
+  const NATIVE = (typeof window !== 'undefined' && window.AndroidSensors) ? window.AndroidSensors : null;
+  function nativeStatus(){
+    if(!NATIVE) return null;
+    try{ return JSON.parse(NATIVE.status()); }catch(e){ return null; }
+  }
+  window.__nativeAccel = function(json, linear){
+    try{
+      const arr = JSON.parse(json);
+      for(let i = 0; i < arr.length; i++){
+        const v = { x:arr[i][0], y:arr[i][1], z:arr[i][2] };
+        onMotion(linear ? { acceleration:v } : { accelerationIncludingGravity:v });
+      }
+    }catch(e){}
+  };
+  window.__nativeGeo = function(g){
+    if(!g) return;
+    onPos({ coords:{ latitude:g.lat, longitude:g.lon,
+      speed:(typeof g.speed === 'number' ? g.speed : null),
+      accuracy:(typeof g.acc === 'number' ? g.acc : null) } });
+  };
+  window.__nativePermChanged = function(){
+    const st = nativeStatus();
+    if(!st) return;
+    if(st.locationPermission && state.permGeo !== 'on'){ state.permGeo = 'idle'; }
+    renderPhone();
+  };
+
   function collectReset(){
     if(COLLECT.geoWatch != null && navigator.geolocation){ navigator.geolocation.clearWatch(COLLECT.geoWatch); }
     COLLECT.geoWatch = null;
     if(COLLECT.motionOn){ window.removeEventListener('devicemotion', onMotion); COLLECT.motionOn = false; }
+    if(NATIVE){ try{ NATIVE.stopAll(); }catch(e){} }
     COLLECT.speedBuf = []; COLLECT.accBuf = [];
   }
 
@@ -1102,14 +1135,33 @@ html,body{overscroll-behavior:contain}
 
   function collectStart(){
     state.collectError = '';
-    if(!navigator.geolocation){ state.collectError = '这个浏览器不支持定位。'; renderPhone(); return; }
     state.collectRunning = true;
     state.collectStartedAt = Date.now();
     state.candidates = [];
     state.liveAccPeak = 0;
     COLLECT.speedBuf = []; COLLECT.accBuf = [];
-    COLLECT.geoWatch = navigator.geolocation.watchPosition(onPos, onGeoError, { enableHighAccuracy:true, maximumAge:1000, timeout:15000 });
 
+    /* App 内：走原生传感器（WebView 拿不到 devicemotion） */
+    let nativeGeo = false, nativeMotion = false;
+    if(NATIVE){
+      const st = nativeStatus() || {};
+      try{ nativeGeo = NATIVE.startLocation(); }catch(e){ nativeGeo = false; }
+      try{ nativeMotion = NATIVE.startMotion(); }catch(e){ nativeMotion = false; }
+      if(nativeGeo) state.permGeo = 'on';
+      if(nativeMotion) state.permMotion = 'on';
+      if(!nativeMotion){
+        state.permMotion = st.hasAccel || st.hasLinear ? 'idle' : 'deny';
+        state.collectError = '这台设备没有可用的加速度传感器，本次只记录超速 / 路权类事件。';
+      }
+    }
+
+    /* 浏览器内：走标准 API（原生没起来时兜底） */
+    if(!nativeGeo){
+      if(!navigator.geolocation){ state.collectError = '这个浏览器不支持定位。'; renderPhone(); return; }
+      COLLECT.geoWatch = navigator.geolocation.watchPosition(onPos, onGeoError, { enableHighAccuracy:true, maximumAge:1000, timeout:15000 });
+    }
+
+    if(nativeMotion){ renderPhone(); showToast('开始采集：原生传感器与定位已接管'); return; }
     const startMotion = function(){
       if(!COLLECT.motionOn){ window.addEventListener('devicemotion', onMotion, { passive:true }); COLLECT.motionOn = true; }
       state.permMotion = 'on';
@@ -1214,10 +1266,15 @@ html,body{overscroll-behavior:contain}
 
   function renderCollect(){
     const r = rider(state.currentRider);
-    const geoChip = state.permGeo === 'on' ? '<span class="chip-state on">已授权</span>'
-      : state.permGeo === 'deny' ? '<span class="chip-state deny">被拒绝</span>' : '<span class="chip-state">未授权</span>';
-    const mocChip = state.permMotion === 'on' ? '<span class="chip-state on">已授权</span>'
-      : state.permMotion === 'deny' ? '<span class="chip-state deny">被拒绝</span>' : '<span class="chip-state">未授权</span>';
+    // 系统权限已给的，别再显示「未授权」——原生桥能直接读到当前授权状态
+    const NAT = nativeStatus();
+    const geoChip = state.permGeo === 'on' ? '<span class="chip-state on">采集中</span>'
+      : state.permGeo === 'deny' ? '<span class="chip-state deny">被拒绝</span>'
+      : (NAT && NAT.locationPermission) ? '<span class="chip-state on">系统已允许</span>' : '<span class="chip-state">未授权</span>';
+    const mocChip = state.permMotion === 'on' ? '<span class="chip-state on">采集中</span>'
+      : state.permMotion === 'deny' ? '<span class="chip-state deny">被拒绝</span>'
+      : (NAT ? ((NAT.hasAccel || NAT.hasLinear) ? '<span class="chip-state on">系统已允许</span>' : '<span class="chip-state deny">无传感器</span>')
+             : '<span class="chip-state">未授权</span>');
     const dur = state.collectStartedAt ? Math.max(0, Math.round((Date.now() - state.collectStartedAt)/1000)) : 0;
     const cands = state.candidates.slice().reverse().map(function(c){
       return '<li><b>' + esc(COLLECT_LABEL[c.type] || c.type) +
@@ -1302,7 +1359,9 @@ html,body{overscroll-behavior:contain}
         }
       }, 3000);
     }catch(err){
-      state.camError = (err && err.name === 'NotAllowedError')
+      state.camError = (err && err.name === 'NotFoundError' && NATIVE)
+        ? '这台设备没有可用的前置摄像头（模拟器常见），换真机再试；记录功能仍可用。'
+        : (err && err.name === 'NotAllowedError')
         ? '摄像头被拒绝。iPhone：设置 → Safari 浏览器 → 相机 → 允许，然后刷新页面重试。'
         : (err && err.name === 'NotFoundError')
           ? '没找到摄像头（模拟器或没有前置镜头的设备）。'
