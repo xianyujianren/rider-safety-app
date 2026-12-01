@@ -174,6 +174,8 @@ svg{display:block;max-width:100%}
 .gate input:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 .gate button{height:44px;border-radius:12px;background:var(--ink);color:var(--paper);font-size:13px;font-weight:600;border:0;cursor:pointer}
 .gate .err{margin-top:2px;font-size:11.5px;color:#a5443a}
+.gate-back{margin-top:13px;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-muted);text-decoration:none;transition:color .2s var(--ease)}
+.gate-back:hover{color:var(--accent-ink)}
 .gate .hint{margin-top:16px;font-size:11px;line-height:1.7;color:var(--ink-muted)}
 .gate .hint code{font-family:var(--mono);background:rgba(20,50,45,.07);padding:1px 5px;border-radius:5px}
 .user button.logout{margin-left:auto;font-size:10.5px;color:var(--dark-muted);background:none;border:0;cursor:pointer;padding:4px 2px}
@@ -708,6 +710,7 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
       <button type="submit">进入后台</button>
     </form>
     <p class="hint">演示账号 <code>station</code> / 密码 <code>1234</code>。此环境为课程演示原型，数据保存在本机浏览器，未接入真实鉴权服务。</p>
+    <a class="gate-back" href="../index.html">← 换一种身份进入</a>
   </div>
 </div>
 <div class="app" id="appShell">
