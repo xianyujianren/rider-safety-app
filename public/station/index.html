@@ -653,24 +653,24 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
     position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));z-index:60;
     width:min(calc(100% - 36px), 344px);
     display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin:0;padding:4px;
-    border-radius:19px;border:1px solid var(--dark-line);
+    border-radius:21px;border:1px solid var(--dark-line);
     background:oklch(0.17 0.018 200 / .93);
     -webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);
     box-shadow:0 14px 34px oklch(0.1 0.02 200 / .4), 0 1px 0 oklch(0.94 0.006 180 / .08) inset;
   }
   .nav .tab-ind{
-    position:absolute;top:4px;left:4px;width:calc((100% - 8px)/4);height:calc(100% - 8px);
-    border-radius:15px;pointer-events:none;z-index:0;
-    background:oklch(0.94 0.006 180 / .1);
-    box-shadow:inset 0 0 0 1px oklch(0.94 0.006 180 / .12);
+    position:absolute;top:6px;left:4px;width:calc((100% - 8px)/4);height:calc(100% - 12px);
+    border-radius:13px;pointer-events:none;z-index:0;
+    background:oklch(0.62 0.11 168 / .26);
+    box-shadow:inset 0 0 0 1px oklch(0.72 0.10 168 / .28), 0 2px 10px oklch(0.08 0.01 200 / .3);
     transition:transform .34s cubic-bezier(.22,.9,.24,1);will-change:transform;
   }
   .nav button{
     position:relative;z-index:1;width:100%;grid-template-columns:1fr;justify-items:center;
-    gap:1px;min-height:44px;padding:2px;border-radius:14px;text-align:center;border:0;line-height:1.1;
+    gap:2px;min-height:44px;padding:1px 2px;border-radius:13px;text-align:center;border:0;line-height:1.1;
   }
   .nav button:hover{background:transparent}
-  .nav button.is-active{background:transparent;border-color:transparent;box-shadow:none;color:var(--fg)}
+  .nav button.is-active{background:transparent;border-color:transparent;box-shadow:none;color:oklch(0.92 0.075 168)}
   .nav .label{font-size:10.5px;font-weight:550}
   .nav .count{display:none}
   .workspace{min-height:auto}
