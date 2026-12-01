@@ -254,7 +254,7 @@ export function StationApp() {
         <nav className="lg-surface flex items-center gap-2 rounded-full px-2 py-1.5" aria-label="主导航">
           <span className="flex h-11 items-center gap-2 px-3 text-sm font-semibold text-white">
             <span className="h-2 w-2 rounded-full bg-white/80" aria-hidden="true" />
-            安全画像
+            安骑链 SafeRide
           </span>
           <ul className="flex flex-1 items-center gap-1">
             {VIEWS.map((v) => (

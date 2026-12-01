@@ -616,6 +616,65 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
   .dialog-inner{padding:18px 16px 15px}
   .summary,.kpi{padding:13px}
 }
+/* ── 手机：侧栏收成顶栏，导航变悬浮胶囊 ── */
+@media (max-width:560px){
+  .app{display:block}
+  .sidebar{
+    position:sticky;top:0;z-index:40;height:auto;display:grid;
+    grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 10px;
+    padding:calc(8px + env(safe-area-inset-top)) 12px 9px;
+    border-right:0;border-bottom:1px solid var(--dark-line);overflow:visible;
+  }
+  .sidebar::after{display:none}
+  .brand{padding:0;gap:9px;min-width:0}
+  .brand-mark{width:31px;height:31px}
+  .brand-mark svg{width:17px;height:17px}
+  .brand-name{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand-sub,.side-label{display:none}
+  .station-picker{
+    grid-column:1/-1;margin:0;padding:0;border:0;background:transparent;
+    display:flex;align-items:center;gap:8px;
+  }
+  .station-picker label{margin:0;font-size:10.5px;white-space:nowrap;color:var(--dark-muted)}
+  .station-picker select{
+    width:auto;min-height:34px;padding:0 8px;border-radius:9px;font-size:12.5px;
+    border:1px solid var(--dark-line);background:oklch(0.94 0.006 180 / .05);
+  }
+  .side-foot{margin:0;padding:0;grid-column:2;grid-row:1;justify-self:end;display:flex}
+  .data-window{display:none}
+  .user{gap:7px}
+  .user b{font-size:11.5px}
+  .user div span{display:none}
+  .user button.logout{min-height:32px;padding:0 8px;font-size:11px}
+
+  .nav{
+    position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:60;
+    display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin:0;padding:6px;
+    border-radius:20px;border:1px solid var(--dark-line);
+    background:oklch(0.17 0.018 200 / .93);
+    -webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);
+    box-shadow:0 14px 34px oklch(0.1 0.02 200 / .4), 0 1px 0 oklch(0.94 0.006 180 / .08) inset;
+  }
+  .nav .tab-ind{
+    position:absolute;top:6px;left:6px;width:calc((100% - 12px)/4);height:calc(100% - 12px);
+    border-radius:15px;pointer-events:none;z-index:0;
+    background:oklch(0.94 0.006 180 / .1);
+    box-shadow:inset 0 0 0 1px oklch(0.94 0.006 180 / .12);
+    transition:transform .34s cubic-bezier(.22,.9,.24,1);will-change:transform;
+  }
+  .nav button{
+    position:relative;z-index:1;width:100%;grid-template-columns:1fr;justify-items:center;
+    gap:3px;min-height:52px;padding:6px 2px;border-radius:15px;text-align:center;border:0;
+  }
+  .nav button:hover{background:transparent}
+  .nav button.is-active{background:transparent;border-color:transparent;box-shadow:none;color:var(--fg)}
+  .nav .label{font-size:10.5px;font-weight:550}
+  .nav .count{display:none}
+  .workspace{min-height:auto}
+  .main{padding:14px 14px 104px}
+  .topbar{display:none}
+  .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-delay:0ms!important;transition-duration:.001ms!important}
   .bar i{transform:scaleX(var(--p,0))!important}
@@ -671,7 +730,7 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
       </select>
     </div>
 
-    <nav class="nav" aria-label="站长端主导航">
+    <nav class="nav" aria-label="站长端主导航"><i class="tab-ind" aria-hidden="true"></i>
       <button type="button" data-view="overview" class="is-active">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/></svg>
         <span class="label">站点总览</span><span class="count" id="navRiders">6</span>
@@ -1350,11 +1409,14 @@ dialog::backdrop{background:oklch(0.17 0.018 200 / .46);backdrop-filter:blur(3px
       chip.classList.toggle('is-offline',state.status === 'offline');
       chip.innerHTML = '<i aria-hidden="true"></i>' + (state.status === 'offline' ? '离线快照 · 11-30' : '数据截至 11-30');
     }
+    const NAV_ORDER = ['overview','profile','appeals','interventions'];
     $$('.nav button').forEach(btn => {
       const on = btn.dataset.view === state.view;
       btn.classList.toggle('is-active',on);
       if(on) btn.setAttribute('aria-current','page'); else btn.removeAttribute('aria-current');
     });
+    const navInd = $('.nav .tab-ind');
+    if(navInd) navInd.style.transform = 'translateX(' + Math.max(0, NAV_ORDER.indexOf(state.view)) + '00%)';
     const sel = $('#stationSelect');
     if(sel) sel.value = state.station;
 

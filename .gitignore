@@ -8,3 +8,4 @@ android/.gradle/
 android/capacitor-cordova-android-plugins/build/
 android/local.properties
 android/app/src/main/assets/public/
+scripts/__pycache__/

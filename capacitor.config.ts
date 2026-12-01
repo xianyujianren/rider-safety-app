@@ -8,7 +8,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
  */
 const config: CapacitorConfig = {
   appId: "cn.xianyujianren.rider",
-  appName: "安全画像",
+  appName: "安骑链 SafeRide",
   webDir: "out",
   android: {
     allowMixedContent: false,

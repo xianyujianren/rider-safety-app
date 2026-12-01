@@ -5,8 +5,8 @@ export const dynamic = "force-static";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "安全画像 · 骑手安全状态评估",
-    short_name: "安全画像",
+    name: "安骑链 SafeRide · 骑手安全状态评估",
+    short_name: "安骑链",
     description: "四维评分、可解释扣分、可申诉、只关怀不处罚的骑手安全状态。",
     start_url: "./app/rider/",
     scope: "./",
